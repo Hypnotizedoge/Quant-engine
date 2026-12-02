@@ -18,6 +18,8 @@ from __future__ import annotations
 
 from typing import Dict, Tuple
 
+from signals.library import cross_sectional_zscores
+
 
 def _stage1_macro_asset_allocation(
     signal_snapshot: dict,
@@ -35,23 +37,41 @@ def _stage1_macro_asset_allocation(
       3. Asset-Class-Specific Downside Semi-Vol & Macro Stress Scaling (uncapped 0-100%).
     """
     vols: Dict[str, float] = signal_snapshot["realized_vol_63d"]
+    vol_floors: Dict[str, float] = signal_snapshot.get("vol_floor_p5_10y", {})
     cash_hurdle: Dict[str, float] = signal_snapshot.get("cash_hurdle_excess", {})
     filters = signal_snapshot.get("filters", {})
 
     available = set(signal_snapshot.get("available_tickers") or [])
     cash_ticker = "SHY" if "SHY" in available else "CASH"
 
-    # Full independent Stage 1 universe (all broad multi-asset + regional equity ETFs, ex-cash)
-    raw_u = list(cfg["sleeves"]["broad_multi_asset"].keys()) + list(cfg["sleeves"]["regional_tilts"].keys())
+    # Stage 1 core macro asset-class universe (3 core equity regions + bonds + credit + real assets)
+    # Country ETFs (EWC Canada, EWA Australia) compete inside the Dedicated Stage 2 Regional Sleeve
+    # so adding extra countries never dilutes Bonds or Real Assets.
+    core_eq_list = ["SPY", "EFA", "EEM"]
+    raw_u = list(cfg["sleeves"]["broad_multi_asset"].keys()) + core_eq_list
     stage1_universe = [t for t in dict.fromkeys(raw_u) if t not in ("SHY", "CASH")]
     live = [t for t in stage1_universe if t in available and t in vols]
     if not live:
         return {cash_ticker: 1.0}, cash_ticker
 
-    # Pure Inverse Downside-Semi-Vol Equal-Risk Capacity (zero 60/40 starting weights)
-    inv_v = {t: 1.0 / max(0.04, float(vols[t])) for t in live}
-    inv_sum = sum(inv_v.values()) or 1.0
-    cap = {t: inv_v[t] / inv_sum for t in live}
+    # Strategic 60/20/20 Core Sleeve Budgets (60% Equities / 20% Bonds & Credit / 20% Gold & Real Assets),
+    # weighted inversely by own 63d Downside Semi-Vol *within* each sleeve.
+    # Every sleeve still starts at 0% if it fails Cash-Hurdle or Trend+Macro, routing unused capital to SHY.
+    sleeve_budgets = [
+        (0.60, [t for t in core_eq_list if t in live]),
+        (0.20, [t for t in ("IEF", "TLT", "LQD", "HYG") if t in live]),
+        (0.20, [t for t in ("GLD", "DBC") if t in live]),
+    ]
+    cap: Dict[str, float] = {}
+    budget_sum = sum(b for b, grp in sleeve_budgets if grp) or 1.0
+    for b_wt, grp in sleeve_budgets:
+        if not grp:
+            continue
+        inv_g = {t: 1.0 / max(float(vol_floors.get(t, 0.04)), float(vols[t])) for t in grp}
+        g_sum = sum(inv_g.values()) or 1.0
+        norm_b = b_wt / budget_sum
+        for t, iv in inv_g.items():
+            cap[t] = norm_b * (iv / g_sum)
 
     # Tilt strength scales conviction expansion (default 0.12 -> 1.5x conviction boost)
     conv_mult = max(0.5, (tilt_strength / 0.12) * 1.5)
@@ -86,10 +106,57 @@ def _stage1_macro_asset_allocation(
         tot_risky = 1.0
     stage1[cash_ticker] = max(0.0, 1.0 - tot_risky)
 
+    # Dedicated Stage 2 Regional Equity Sleeve (ALWAYS runs before vol_corr so EWC/EWA get domestic CA-FCI/AU-FCI):
+    # Competes all regional ETFs (SPY, EFA, EEM, EWC, EWA) head-to-head inside Stage 1's Equity budget.
+    # Style and Sector then drill down *inside* each Region's allocated budget in Stage 3.
+    if include_sleeves:
+        reg_all = list(cfg["sleeves"]["regional_tilts"].keys())
+        core_eq = {"SPY", "EFA", "EEM"}
+        eq_budget = sum(stage1.get(t, 0.0) for t in core_eq)
+        if eq_budget >= 0.015:
+            reg_live = [t for t in reg_all if t in available and t in vols]
+            if "macro_kernel_only" in active_filters:
+                emp_stats = signal_snapshot.get("empirical_macro_stats", {})
+                reg_raw = {t: float(emp_stats.get(t, {}).get("score", 0.0)) for t in reg_live}
+                reg_rel = cross_sectional_zscores(reg_raw)
+                chosen = [t for t in reg_live if reg_rel.get(t, 0.0) > 0.10 and reg_raw[t] > 0.0]
+            elif "trend_only" in active_filters:
+                tr_scores = signal_snapshot.get("trend_scores", {})
+                reg_raw = {t: float(tr_scores.get(t, 0.0)) for t in reg_live}
+                reg_rel = cross_sectional_zscores(reg_raw)
+                chosen = [
+                    t for t in reg_live
+                    if reg_rel.get(t, 0.0) > 0.10 and reg_raw[t] > 0.0 and cash_hurdle.get(t, -1.0) > 0.0
+                ]
+            elif "macro" in active_filters:
+                macro_scores = filters.get("macro", {}).get("scores", signal_snapshot["composite_scores"])
+                reg_raw = {t: float(macro_scores.get(t, 0.0)) for t in reg_live}
+                reg_rel = cross_sectional_zscores(reg_raw)
+                chosen = [
+                    t for t in reg_live
+                    if reg_rel.get(t, 0.0) > 0.10 and reg_raw[t] > 0.0 and cash_hurdle.get(t, -1.0) > 0.0
+                ]
+            else:
+                chosen = []
+            if chosen:
+                emp_stats = signal_snapshot.get("empirical_macro_stats", {})
+                inv_r = {}
+                for t in chosen:
+                    emp_dn = float(emp_stats.get(t, {}).get("downside_vol_ann_pct", 0.0)) / 100.0
+                    risk = emp_dn if emp_dn > 0.02 else float(vols.get(t, 0.15))
+                    inv_r[t] = 1.0 / max(float(vol_floors.get(t, 0.05)), risk)
+                ir_sum = sum(inv_r.values())
+                for t in core_eq:
+                    stage1[t] = 0.0
+                for t, ir in inv_r.items():
+                    stage1[t] = eq_budget * (ir / ir_sum)
+
     # Asset-Class-Specific Downside Semi-Vol & Macro Stress Overlay (uncapped 0% to 100%)
     if "vol_corr" in active_filters:
         vc = filters.get("vol_corr", {})
         hf_pen = max(0.0, float(vc.get("hf_fci_stress", 0.0))) * 0.35
+        ca_pen = max(0.0, float(vc.get("ca_fci_stress", vc.get("hf_fci_stress", 0.0)))) * 0.35
+        au_pen = max(0.0, float(vc.get("au_fci_stress", vc.get("hf_fci_stress", 0.0)))) * 0.35
         rs_pen = max(0.0, float(vc.get("rate_shock_score", 0.0)) - 0.35) * 0.45
         er_pen = float(vc.get("er_complacency_penalty", 0.0))
         bond_set = {"IEF", "TLT"}
@@ -98,15 +165,21 @@ def _stage1_macro_asset_allocation(
         for t in list(stage1.keys()):
             if t in ("SHY", "CASH") or stage1[t] <= 0.0:
                 continue
-            own_v = max(0.02, float(vols.get(t, 0.15)))
+            own_v = max(float(vol_floors.get(t, 0.02)), float(vols.get(t, 0.15)))
             if t in bond_set:
                 # Sovereign bonds: scaled by own 8% DnVol target + Rate Shock (not equity HF-FCI)
                 scalar = max(0.0, min(1.0, 0.08 / own_v) - rs_pen)
             elif t in credit_set:
                 # Corporate credit: scaled by own 10% DnVol target + HF-FCI + half Rate Shock
                 scalar = max(0.0, min(1.0, 0.10 / own_v) - hf_pen - 0.5 * rs_pen)
+            elif t == "EWC":
+                # Canada (TSX): scaled by own 15% DnVol target + Pure Canadian CA-FCI (BoC + StatCan)
+                scalar = max(0.0, min(1.0, 0.15 / own_v) - ca_pen)
+            elif t == "EWA":
+                # Australia (ASX): scaled by own 15% DnVol target + Pure Australian AU-FCI (RBA + ABS + AXVI)
+                scalar = max(0.0, min(1.0, 0.15 / own_v) - au_pen)
             else:
-                # Equities & Real Assets: scaled by own 15% DnVol target + HF-FCI + ER_63d complacency
+                # US/Global Equities & Real Assets: scaled by own 15% DnVol target + HF-FCI + ER_63d complacency
                 scalar = max(0.0, min(1.0, 0.15 / own_v) - hf_pen - er_pen)
             nv = stage1[t] * scalar
             freed += (stage1[t] - nv)
@@ -126,28 +199,28 @@ def _stage2_equity_sector_drilldown(
     include_sleeves: bool,
     active_filters: Tuple[str, ...],
 ) -> Dict[str, float]:
-    """STAGE 2: Mutually exclusive 100% empirical Equity implementation sleeve.
+    """STAGE 3: Style or Sector Drill-Down *Inside* Each Regional Equity Sleeve.
 
-    Sector Rotation and Style/Factor Rotation are independent, mutually exclusive
-    lenses on the Stage 1 US Equity budget (never blended together in the same portfolio):
-      - If "sector" in active_filters (and not "style"): deploys 100% of Stage 1 US Equity via passing Sectors.
-      - If "style" in active_filters (and not "sector"): deploys 100% of Stage 1 US Equity via passing Styles.
-      - If neither is set (Core Macro default): keeps Stage 1 US Equity in broad SPY.
+    Preserves Stage 2's Regional weights (SPY, EFA, EEM, EWC, EWA) and drills down
+    within each region's allocated budget using mutually exclusive Sector or Style lenses:
+      - If "sector" in active_filters: replaces SPY's budget with passing US Sectors (keeps EFA/EEM/EWC/EWA).
+      - If "style" in active_filters: replaces SPY's budget with passing US Styles AND EFA's budget with
+        passing International (EAFE) Styles (keeps EEM/EWC/EWA).
+      - Default (neither): keeps Stage 2 Regional ETFs directly.
     """
     target = dict(stage1_weights)
     if not include_sleeves:
         return target
 
-    us_eq_budget = target.get("SPY", 0.0)
-    if us_eq_budget < 0.015:
-        return target
-
     has_sector = "sector" in active_filters
     has_style = "style" in active_filters
     if has_sector and has_style:
-        raise ValueError("Sector and Style are mutually exclusive Stage 2 equity sleeves; choose at most one.")
+        raise ValueError("Sector and Style are mutually exclusive equity drill-down sleeves; choose at most one.")
+    if not has_sector and not has_style:
+        return target
 
     vols: Dict[str, float] = signal_snapshot["realized_vol_63d"]
+    vol_floors: Dict[str, float] = signal_snapshot.get("vol_floor_p5_10y", {})
     emp_stats: Dict[str, dict] = signal_snapshot.get("empirical_macro_stats", {})
     filters = signal_snapshot.get("filters", {})
     available = set(signal_snapshot.get("available_tickers") or [])
@@ -155,27 +228,39 @@ def _stage2_equity_sector_drilldown(
     def _inv_downside_risk(ticker: str) -> float:
         emp_dn = float(emp_stats.get(ticker, {}).get("downside_vol_ann_pct", 0.0)) / 100.0
         risk = emp_dn if emp_dn > 0.02 else float(vols.get(ticker, 0.15))
-        return 1.0 / max(0.05, risk)
+        return 1.0 / max(float(vol_floors.get(ticker, 0.05)), risk)
 
-    # 2A. 100% Empirical Sector Implementation of US Equities
+    # 3A. Independent Regional Sector Drill-Down (SPY -> US, EWC -> Canada TSX, EWA -> Australia ASX)
     if has_sector:
-        chosen_sectors = [t for t in filters.get("sector", {}).get("top_picks", []) if t in available]
-        if chosen_sectors:
-            inv_r = {t: _inv_downside_risk(t) for t in chosen_sectors}
-            ir_sum = sum(inv_r.values())
-            target["SPY"] = 0.0
-            for t, ir in inv_r.items():
-                target[t] = target.get(t, 0.0) + us_eq_budget * (ir / ir_sum)
+        sec_by_reg = filters.get("sector", {}).get("by_region", {})
+        for reg_etf, reg_key in (("SPY", "us"), ("EWC", "ca"), ("EWA", "au")):
+            reg_budget = target.get(reg_etf, 0.0)
+            if reg_budget >= 0.015:
+                raw_picks = sec_by_reg.get(reg_key, {}).get("top_picks", []) if sec_by_reg else (
+                    filters.get("sector", {}).get("top_picks", []) if reg_key == "us" else []
+                )
+                chosen = [t for t in raw_picks if t in available]
+                if chosen:
+                    inv_r = {t: _inv_downside_risk(t) for t in chosen}
+                    ir_sum = sum(inv_r.values())
+                    target[reg_etf] = 0.0
+                    for t, ir in inv_r.items():
+                        target[t] = target.get(t, 0.0) + reg_budget * (ir / ir_sum)
 
-    # 2B. 100% Empirical Style Implementation of US Equities
+    # 3B. Independent Regional Style Drill-Down (SPY -> US, EWC -> Canada TSX, EWA -> Australia ASX, EFA -> Intl EAFE)
     elif has_style:
-        chosen_styles = [t for t in filters.get("style", {}).get("top_picks", []) if t in available]
-        if chosen_styles:
-            inv_r = {t: _inv_downside_risk(t) for t in chosen_styles}
-            ir_sum = sum(inv_r.values())
-            target["SPY"] = 0.0
-            for t, ir in inv_r.items():
-                target[t] = target.get(t, 0.0) + us_eq_budget * (ir / ir_sum)
+        sty_by_reg = filters.get("style", {}).get("by_region", {})
+        for reg_etf, reg_key in (("SPY", "us"), ("EWC", "ca"), ("EWA", "au"), ("EFA", "intl")):
+            reg_budget = target.get(reg_etf, 0.0)
+            if reg_budget >= 0.015:
+                raw_picks = sty_by_reg.get(reg_key, {}).get("top_picks", []) if sty_by_reg else []
+                chosen = [t for t in raw_picks if t in available]
+                if chosen:
+                    inv_r = {t: _inv_downside_risk(t) for t in chosen}
+                    ir_sum = sum(inv_r.values())
+                    target[reg_etf] = 0.0
+                    for t, ir in inv_r.items():
+                        target[t] = target.get(t, 0.0) + reg_budget * (ir / ir_sum)
 
     return target
 
@@ -194,13 +279,14 @@ def build_top_down_breakdown(
     norm = sum(cleaned.values()) or 1.0
     final_norm = {k: round(v / norm, 4) for k, v in sorted(cleaned.items(), key=lambda kv: -kv[1])}
 
-    eq_tickers = {"SPY", "EFA", "EEM"} | set(cfg["sleeves"].get("sectors", {})) | set(cfg["sleeves"].get("equity_factors", {}))
+    reg_tickers = set(cfg["sleeves"].get("regional_tilts", {}))
+    eq_tickers = reg_tickers | set(cfg["sleeves"].get("sectors", {})) | set(cfg["sleeves"].get("equity_factors", {}))
     bond_tickers = {"IEF", "TLT", "LQD", "HYG"}
     real_tickers = {"GLD", "DBC"}
     cash_tickers = {"SHY", "CASH"}
 
     stage1_buckets = {
-        "Equities": round(sum(s1.get(t, 0.0) for t in ("SPY", "EFA", "EEM")) * 100.0, 1),
+        "Equities": round(sum(s1.get(t, 0.0) for t in reg_tickers) * 100.0, 1),
         "Sovereign Bonds": round(sum(s1.get(t, 0.0) for t in bond_tickers) * 100.0, 1),
         "Real Assets (Gold/Comm)": round(sum(s1.get(t, 0.0) for t in real_tickers) * 100.0, 1),
         "Defensive Cash (SHY)": round(sum(s1.get(t, 0.0) for t in cash_tickers) * 100.0, 1),

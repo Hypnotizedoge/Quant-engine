@@ -104,6 +104,7 @@ def fetch_alphavantage_daily(ticker: str, start: str, end: str, api_key: str) ->
     return dict(sorted(series.items()))
 
 
+
 def fetch_yahoo_daily(ticker: str, start: str, end: str) -> PriceSeries:
     """Free fallback: Yahoo Finance v8 chart JSON (adjusted close, no API key needed)."""
     p1 = int(dt.datetime.fromisoformat(start + "T00:00:00+00:00").timestamp())
@@ -138,6 +139,7 @@ def fetch_yahoo_daily(ticker: str, start: str, end: str) -> PriceSeries:
     return dict(sorted(series.items()))
 
 
+
 def fetch_stooq_daily(ticker: str, start: str, end: str) -> PriceSeries:
     """Free fallback: Stooq US ETF daily CSV."""
     symbol = f"{ticker.lower()}.us"
@@ -154,6 +156,7 @@ def fetch_stooq_daily(ticker: str, start: str, end: str) -> PriceSeries:
             except ValueError:
                 continue
     return dict(sorted(series.items()))
+
 
 
 def fetch_fred_series(series_id: str, start: str, end: str, api_key: Optional[str] = None) -> PriceSeries:
@@ -173,6 +176,7 @@ def fetch_fred_series(series_id: str, start: str, end: str, api_key: Optional[st
                 series[date_str] = float(val)
         return dict(sorted(series.items()))
 
+
     url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={urllib.parse.quote(series_id)}"
     text = _http_get_text(url)
     reader = csv.reader(io.StringIO(text))
@@ -183,6 +187,23 @@ def fetch_fred_series(series_id: str, start: str, end: str, api_key: Optional[st
             continue
         date_str, val = row[0].strip(), row[1].strip()
         if val not in ("", ".") and start <= date_str <= end:
+            try:
+                series[date_str] = float(val)
+            except ValueError:
+                continue
+    return dict(sorted(series.items()))
+
+
+
+def fetch_boc_valet_series(series_code: str, start: str, end: str) -> PriceSeries:
+    """Fetch official Canadian macro/yield series from Bank of Canada Valet API (no API key)."""
+    url = f"https://www.bankofcanada.ca/valet/observations/{urllib.parse.quote(series_code)}/json?start_date={start}"
+    payload = json.loads(_http_get_text(url))
+    series: PriceSeries = {}
+    for obs in payload.get("observations") or []:
+        date_str = obs.get("d")
+        val = (obs.get(series_code) or {}).get("v")
+        if date_str and val is not None and str(val).strip() != "" and start <= date_str <= end:
             try:
                 series[date_str] = float(val)
             except ValueError:

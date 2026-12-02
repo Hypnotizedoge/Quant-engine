@@ -30,9 +30,11 @@ from data.loader import load_market_and_macro_data, load_universe_config
 from signals.library import (
     build_empirical_estimator,
     compute_all_signals_at_date,
+    compute_cash_hurdle_excess,
     compute_macro_regime,
     downside_semi_volatility,
     kaufman_efficiency_ratio,
+    realized_volatility,
     sector_pairwise_correlation_21d,
 )
 
@@ -182,9 +184,7 @@ def build_dashboard_payload(refresh: bool = False) -> Dict[str, Any]:
     )
     dsr_full = compute_deflated_sharpe(bt["series"]["strategy_returns"], n_trials=10)
 
-    # Mutually exclusive filter comparison (fast 10Y slice sharing signal_cache)
-    latest_dt = dt.date.fromisoformat(dates[-1])
-    ten_yr_start = latest_dt.replace(year=latest_dt.year - 10).isoformat()
+    # Mutually exclusive filter comparison (full 25Y eval_start sharing signal_cache so dashboard matches run_audit.py)
     filter_comparison = []
     for label, flt in [
         ("Macro / FRED", ("macro",)),
@@ -196,7 +196,7 @@ def build_dashboard_payload(refresh: bool = False) -> Dict[str, Any]:
         f_bt = bt if label == "Stage 1 Core (Macro + Vol/Corr)" else run_backtest(
             dates, prices, macro, cfg,
             active_filters=flt,
-            eval_start_date=ten_yr_start,
+            eval_start_date=eval_start,
             regime_shift_rebalance=True,
             empirical_estimator=shared_est,
             signal_cache=sig_cache,
@@ -262,6 +262,64 @@ def build_dashboard_payload(refresh: bool = False) -> Dict[str, Any]:
         series["benchmark_returns"],
     )
 
+    # Annotate Step 3 Equity Curve with 5-Red-Flag severity bands (5/5 Red, 4/5 Amber, 3/5 Yellow)
+    date_to_idx = {d: i for i, d in enumerate(dates)}
+    spy_ser_rf = prices.get("SPY", {})
+    shy_ser_rf = prices.get("SHY", {})
+    vix_ser_rf = macro.get("VIXCLS", {})
+
+    def _eval_5_flags(idx_f: int) -> tuple[int, List[str]]:
+        if idx_f < 255:
+            return 0, []
+        d_f = dates[idx_f]
+        p_f = spy_ser_rf.get(d_f)
+        if p_f is None:
+            return 0, []
+        reg_f = compute_macro_regime(macro, dates, idx_f, prices=prices)
+        v21 = downside_semi_volatility(spy_ser_rf, dates, idx_f, lookback=21)
+        v126 = downside_semi_volatility(spy_ser_rf, dates, idx_f, lookback=126)
+        rv21 = realized_volatility(spy_ser_rf, dates, idx_f, lookback=21)
+        v_now = vix_ser_rf.get(d_f)
+        vr = (v21 / v126) if (v21 and v126 and v126 > 1e-6) else 1.0
+        hf = float(reg_f["hf_fci_stress"])
+        rs = float(reg_f["rate_shock_score"])
+        infl = float(reg_f["inflation_pressure"])
+        hyg_ief = reg_f["diagnostics"].get("HYG_IEF_63D_PCT")
+        cred_h = max(-1.0, min(1.0, hyg_ief / 4.0)) if hyg_ief is not None else 0.0
+        dq = (max(-1.0, min(1.0, -hf)) + max(-1.0, min(1.0, -0.5 * (infl + rs))) + cred_h) / 3.0
+        w200 = [spy_ser_rf.get(dates[j]) for j in range(idx_f - 199, idx_f + 1)]
+        w200_v = [v for v in w200 if v is not None]
+        ma200 = (sum(w200_v) / len(w200_v)) if len(w200_v) >= 150 else p_f
+        vrp = ((v_now ** 2) - ((rv21 * 100.0) ** 2)) if (v_now is not None and rv21 is not None) else 0.0
+        ch = compute_cash_hurdle_excess(spy_ser_rf, shy_ser_rf, dates, idx_f, windows=(63, 126, 252))
+        active: List[str] = []
+        if vr >= 1.35:
+            active.append("Vol Spike")
+        if hf >= 0.35:
+            active.append("HF-FCI")
+        if rs >= 0.50:
+            active.append("Rate Shock")
+        if (vrp < 0.0) and (p_f < ma200) and (dq <= -0.20):
+            active.append("Breakdown/Inv-VRP")
+        if (ch is not None) and (ch <= 0.0):
+            active.append("Cash Fail")
+        return len(active), active
+
+    for pt in curve_points:
+        i_end = date_to_idx.get(pt["date"])
+        if i_end is None:
+            pt["flags"] = 0
+            pt["flag_names"] = []
+            continue
+        # Peak flag severity across the 5-day bucket so brief 5/5 spikes aren't missed
+        best_n, best_lbls = 0, []
+        for j in range(max(255, i_end - 4), i_end + 1):
+            nf, lbls = _eval_5_flags(j)
+            if nf >= best_n:
+                best_n, best_lbls = nf, lbls
+        pt["flags"] = best_n
+        pt["flag_names"] = best_lbls
+
     # Historical regime episodes across 2001–2026 (Dot-Com, GFC, Euro Crisis, COVID, Inflation Shock)
     episode_defs = [
         ("2001–2002 Dot-Com Bear Market", "2001-01-02", "2002-12-31"),
@@ -315,6 +373,37 @@ def build_dashboard_payload(refresh: bool = False) -> Dict[str, Any]:
             return {"CASH": 100.0}
         return {t: round((v / tot) * 100.0, 1) for t, v in sorted(sub.items(), key=lambda kv: -kv[1])}
 
+    def _standalone_sleeve_weights(sig_snap: dict, filter_key: str, region_key: str | None = None) -> Dict[str, float]:
+        """Standalone 100% inverse-downside-vol weights for passing Style/Sector ETFs.
+
+        When region_key is provided ('us', 'ca', 'au', 'intl'), ranks strictly inside
+        that region's independent group. Returns 100% CASH only when no ETF in that
+        regional group beats the Cash Hurdle.
+        """
+        available = set(sig_snap.get("available_tickers") or [])
+        filt = sig_snap.get("filters", {}).get(filter_key, {})
+        if region_key is not None and "by_region" in filt:
+            raw_picks = filt["by_region"].get(region_key, {}).get("top_picks", [])
+        else:
+            raw_picks = filt.get("top_picks", [])
+        picks = [t for t in raw_picks if t in available]
+        if not picks:
+            return {"CASH": 100.0}
+        vols = sig_snap.get("realized_vol_63d", {})
+        emp_stats = sig_snap.get("empirical_macro_stats", {})
+        inv_r = {}
+        for t in picks:
+            emp_dn = float(emp_stats.get(t, {}).get("downside_vol_ann_pct", 0.0)) / 100.0
+            risk = emp_dn if emp_dn > 0.02 else float(vols.get(t, 0.15))
+            inv_r[t] = 1.0 / max(0.05, risk)
+        tot = sum(inv_r.values())
+        if tot <= 1e-9:
+            return {"CASH": 100.0}
+        return {t: round((v / tot) * 100.0, 1) for t, v in sorted(inv_r.items(), key=lambda kv: -kv[1])}
+
+    style_reg_keys = list((cfg.get("style_groups") or {"us": sty_tickers}).keys())
+    sector_reg_keys = list((cfg.get("sector_groups") or {"us": sec_tickers}).keys())
+
     stage2_history = []
     unsmoothed_alloc_history = []
     bt_alloc_hist = series.get("allocation_history", [])
@@ -334,14 +423,16 @@ def build_dashboard_payload(refresh: bool = False) -> Dict[str, Any]:
             )
             sig_cache[ck] = sig_i
         w_r = build_tilted_portfolio(sig_i, cfg, active_filters=("macro", "vol_corr"), tilt_strength=0.12)
-        w_st = build_tilted_portfolio(sig_i, cfg, active_filters=("macro", "vol_corr", "style"), tilt_strength=0.12)
-        w_sc = build_tilted_portfolio(sig_i, cfg, active_filters=("macro", "vol_corr", "sector"), tilt_strength=0.12)
+        sty_by_reg = {rk: _standalone_sleeve_weights(sig_i, "style", rk) for rk in style_reg_keys}
+        sec_by_reg = {rk: _standalone_sleeve_weights(sig_i, "sector", rk) for rk in sector_reg_keys}
         stage2_history.append({
             "date": dates[i_s2][:7],
             "regime": sig_i["regime"]["label"],
             "region": _norm_s2(w_r, reg_tickers),
-            "style": _norm_s2(w_st, sty_tickers),
-            "sector": _norm_s2(w_sc, sec_tickers),
+            "style": sty_by_reg.get("us", {"CASH": 100.0}),
+            "sector": sec_by_reg.get("us", {"CASH": 100.0}),
+            "style_by_region": sty_by_reg,
+            "sector_by_region": sec_by_reg,
         })
 
         # Unsmoothed Stage 1 target paired with nearest smoothed/executed backtest allocation
@@ -389,16 +480,80 @@ def build_dashboard_payload(refresh: bool = False) -> Dict[str, Any]:
     ))
 
     ctx_keys = (
-        "HF_FCI_STRESS", "VIX", "GVZ", "OVX", "MOVE", "HYG_IEF_63D_PCT", "USD_63D_PCT",
+        "HF_FCI_STRESS", "VIX", "VIXI", "AXVI", "GVZ", "OVX", "MOVE", "HYG_IEF_63D_PCT", "USD_63D_PCT",
         "TLT_VOL_21D_PCT", "DFII10_63D_CHG", "WAGE_YOY_PCT",
         "PPI_SQUEEZE_PCT", "SUPERCORE_ACCEL_PCT", "ENERGY_WEDGE_PCT",
         "SPY_DNVOL_63", "SPY_DNVOL_21", "VOL_RATIO", "ER_63D", "RATE_SHOCK", "RISK_SCALAR", "SECTOR_CORR_21",
+        "CA_FCI", "BOC_10Y_63D", "BOC_CURVE", "BOC_CPI_TRIM", "STATCAN_UNRATE", "USDCAD_63D",
+        "AU_FCI", "RBA_10Y_6M", "RBA_CURVE", "ABS_UNRATE", "AUDUSD_63D",
     )
     ts_samples: Dict[str, List[tuple]] = {k: [] for k in ctx_keys}
     spy_ser = prices.get("SPY", {})
+    ewc_ser = prices.get("EWC", {})
+    ewa_ser = prices.get("EWA", {})
     gvz_ser = macro.get("GVZCLS", {})
     ovx_ser = macro.get("OVXCLS", {})
     move_ser = macro.get("MOVE", {})
+    vixi_ser = macro.get("VIXI", {})
+    axvi_ser = macro.get("AXVI", {})
+    boc10_ser = macro.get("BOC_10Y", {})
+    boc2_ser = macro.get("BOC_2Y", {})
+    boccpi_ser = macro.get("BOC_CPI_TRIM", {})
+    cau_ser = macro.get("STATCAN_UNRATE", {})
+    usdcad_ser = macro.get("USDCAD", {})
+    rba10_ser = macro.get("RBA_10Y", {})
+    rba3m_ser = macro.get("RBA_3M", {})
+    auu_ser = macro.get("ABS_UNRATE", {})
+    audusd_ser = macro.get("AUDUSD", {})
+
+    def _intl_snap(ci_i: int) -> Dict[str, Optional[float]]:
+        d_c = dates[ci_i]
+        # Canada
+        b10 = boc10_ser.get(d_c)
+        b2 = boc2_ser.get(d_c)
+        b10_63 = boc10_ser.get(dates[ci_i - 63]) if ci_i >= 63 else None
+        b10_chg = round(b10 - b10_63, 2) if (b10 is not None and b10_63 is not None) else None
+        b_crv = round(b10 - b2, 2) if (b10 is not None and b2 is not None) else None
+        bcpi = round(float(boccpi_ser[d_c]), 2) if d_c in boccpi_ser else None
+        cu = round(float(cau_ser[d_c]), 2) if d_c in cau_ser else None
+        cu_126 = cau_ser.get(dates[ci_i - 126]) if ci_i >= 126 else None
+        cu_chg = (cu - cu_126) if (cu is not None and cu_126 is not None) else 0.0
+        uc1, uc0 = usdcad_ser.get(d_c), (usdcad_ser.get(dates[ci_i - 63]) if ci_i >= 63 else None)
+        uc63 = round(((uc1 / uc0) - 1.0) * 100.0, 2) if (uc1 and uc0 and uc0 > 0) else None
+        ewc_v21 = downside_semi_volatility(ewc_ser, dates, ci_i, lookback=21) or 0.14
+        ca_fci_v = round(max(-1.5, min(2.0, (
+            0.40 * ((ewc_v21 - 0.12) / 0.10)
+            + 0.30 * ((uc63 or 0.0) / 4.0)
+            + 0.15 * (max(0.0, b10_chg or 0.0) / 0.50)
+            + 0.15 * (max(0.0, cu_chg) / 0.80)
+        ))), 2)
+        # Australia
+        r10 = rba10_ser.get(d_c)
+        r3m = rba3m_ser.get(d_c)
+        r10_126 = rba10_ser.get(dates[ci_i - 126]) if ci_i >= 126 else None
+        r10_chg = round(r10 - r10_126, 2) if (r10 is not None and r10_126 is not None) else None
+        r_crv = round(r10 - r3m, 2) if (r10 is not None and r3m is not None) else None
+        auu = round(float(auu_ser[d_c]), 2) if d_c in auu_ser else None
+        auu_126 = auu_ser.get(dates[ci_i - 126]) if ci_i >= 126 else None
+        auu_chg = (auu - auu_126) if (auu is not None and auu_126 is not None) else 0.0
+        au1, au0 = audusd_ser.get(d_c), (audusd_ser.get(dates[ci_i - 63]) if ci_i >= 63 else None)
+        au63 = round(((au1 / au0) - 1.0) * 100.0, 2) if (au1 and au0 and au0 > 0) else None
+        ewa_v21 = downside_semi_volatility(ewa_ser, dates, ci_i, lookback=21) or 0.14
+        axv = axvi_ser.get(d_c)
+        au_vc = ((axv - 14.5) / 8.0) if axv is not None else ((ewa_v21 - 0.12) / 0.08)
+        au_fci_v = round(max(-1.5, min(2.0, (
+            0.45 * au_vc
+            + 0.25 * (-(au63 or 0.0) / 5.0)
+            + 0.15 * (max(0.0, r10_chg or 0.0) / 0.60)
+            + 0.15 * (max(0.0, auu_chg) / 0.70)
+        ))), 2)
+        return {
+            "CA_FCI": ca_fci_v, "BOC_10Y_63D": b10_chg, "BOC_CURVE": b_crv,
+            "BOC_CPI_TRIM": bcpi, "STATCAN_UNRATE": cu, "USDCAD_63D": uc63,
+            "AU_FCI": au_fci_v, "RBA_10Y_6M": r10_chg, "RBA_CURVE": r_crv,
+            "ABS_UNRATE": auu, "AUDUSD_63D": au63,
+        }
+
     for ci in ctx_indices:
         reg_c = compute_macro_regime(macro, dates, ci, prices=prices)
         di_c = reg_c["diagnostics"]
@@ -412,6 +567,14 @@ def build_dashboard_payload(refresh: bool = False) -> Dict[str, Any]:
             ts_samples["OVX"].append((ci, round(float(ovx_ser[d_ci]), 2)))
         if d_ci in move_ser:
             ts_samples["MOVE"].append((ci, round(float(move_ser[d_ci]), 2)))
+        if d_ci in vixi_ser:
+            ts_samples["VIXI"].append((ci, round(float(vixi_ser[d_ci]), 2)))
+        if d_ci in axvi_ser:
+            ts_samples["AXVI"].append((ci, round(float(axvi_ser[d_ci]), 2)))
+        intl_ci = _intl_snap(ci)
+        for ik, iv in intl_ci.items():
+            if iv is not None:
+                ts_samples[ik].append((ci, float(iv)))
         v21 = reg_c.get("_spy_dn_21")
         v126 = reg_c.get("_spy_dn_126")
         v63 = downside_semi_volatility(spy_ser, dates, ci, lookback=63)
@@ -426,7 +589,7 @@ def build_dashboard_payload(refresh: bool = False) -> Dict[str, Any]:
             if p1 and p0 and p0 > 0 and ((p1 / p0) - 1.0) > 0.0 and er > 0.30 and lv < 0.18:
                 er_pen = min(0.15, ((er - 0.30) / 0.35) * 0.15)
         raw_vs = min(1.0, max(0.0, 0.15 / max(0.01, lv)))
-        r_sc = max(0.0, raw_vs - max(0.0, hf) * 0.35 - max(0.0, rs - 0.50) * 0.25 - er_pen)
+        r_sc = max(0.0, raw_vs - max(0.0, hf) * 0.35 - max(0.0, rs - 0.35) * 0.45 - er_pen)
         if v63 is not None:
             ts_samples["SPY_DNVOL_63"].append((ci, round(v63 * 100.0, 2)))
         if v21 is not None:
@@ -436,15 +599,21 @@ def build_dashboard_payload(refresh: bool = False) -> Dict[str, Any]:
             ts_samples["ER_63D"].append((ci, round(er, 3)))
         ts_samples["RATE_SHOCK"].append((ci, round(rs, 3)))
         ts_samples["RISK_SCALAR"].append((ci, round(r_sc, 3)))
-        sc21 = sector_pairwise_correlation_21d(prices, sec_tickers, dates, ci, lookback=21)
+        us_sec_tickers = list((cfg.get("sector_groups") or {}).get("us") or sec_tickers)
+        sc21 = sector_pairwise_correlation_21d(prices, us_sec_tickers, dates, ci, lookback=21)
         if sc21 is not None:
             ts_samples["SECTOR_CORR_21"].append((ci, round(sc21, 3)))
 
     ld = latest_signals["regime"]["diagnostics"]
     lvc = latest_signals["filters"]["vol_corr"]
+    intl_now = _intl_snap(latest_idx)
+    intl_now["AXVI"] = round(float(axvi_ser[dates[latest_idx]]), 2) if dates[latest_idx] in axvi_ser else None
+    intl_now["VIXI"] = round(float(vixi_ser[dates[latest_idx]]), 2) if dates[latest_idx] in vixi_ser else None
     cur_vals = {
         "HF_FCI_STRESS": ld.get("HF_FCI_STRESS"),
         "VIX": ld.get("VIX"),
+        "VIXI": intl_now["VIXI"],
+        "AXVI": intl_now["AXVI"],
         "GVZ": round(float(gvz_ser[dates[latest_idx]]), 2) if dates[latest_idx] in gvz_ser else None,
         "OVX": round(float(ovx_ser[dates[latest_idx]]), 2) if dates[latest_idx] in ovx_ser else None,
         "MOVE": round(float(move_ser[dates[latest_idx]]), 2) if dates[latest_idx] in move_ser else None,
@@ -463,6 +632,7 @@ def build_dashboard_payload(refresh: bool = False) -> Dict[str, Any]:
         "RATE_SHOCK": lvc.get("rate_shock_score"),
         "RISK_SCALAR": lvc.get("risk_budget_scalar"),
         "SECTOR_CORR_21": lvc.get("sector_corr_21d"),
+        **{k: intl_now[k] for k in ("CA_FCI", "BOC_10Y_63D", "BOC_CURVE", "BOC_CPI_TRIM", "STATCAN_UNRATE", "USDCAD_63D", "AU_FCI", "RBA_10Y_6M", "RBA_CURVE", "ABS_UNRATE", "AUDUSD_63D")},
     }
 
     def _hist_ctx_win(key: str, cur_val: Any, min_idx: int) -> Dict[str, Any]:
@@ -497,6 +667,7 @@ def build_dashboard_payload(refresh: bool = False) -> Dict[str, Any]:
         "as_of": latest_signals["date"],
         "sources": sorted(set(sources.values())),
         "regime": latest_signals["regime"],
+        "intl_macro": intl_now,
         "signal_context": signal_context,
         "signal_context_by_window": signal_context_by_window,
         "top_down": top_down,
@@ -584,6 +755,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(html)))
+            self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(html)
             return

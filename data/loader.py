@@ -11,6 +11,7 @@ from typing import Dict, List, Tuple
 
 from data.providers import (
     PriceSeries,
+    fetch_boc_valet_series,
     fetch_etf_prices,
     fetch_fred_series,
     fetch_yahoo_daily,
@@ -136,6 +137,10 @@ def load_market_and_macro_data(
                 except Exception:
                     series = {}
                 if series:
+                    if meta.get("append_only") and cache_file.exists():
+                        merged = _load_series_csv(cache_file)
+                        merged.update(series)
+                        series = merged
                     _save_series_csv(cache_file, series)
                     raw_macro[m_id] = series
                     source_map[m_id] = "yahoo"
@@ -156,8 +161,24 @@ def load_market_and_macro_data(
                     else:
                         raw_macro[m_id] = {}
                         source_map[m_id] = "missing"
+            elif meta.get("source") == "BOC":
+                series = {}
+                try:
+                    series = fetch_boc_valet_series(meta.get("boc_code", m_id), start, end)
+                except Exception:
+                    series = {}
+                if series:
+                    _save_series_csv(cache_file, series)
+                    raw_macro[m_id] = series
+                    source_map[m_id] = "boc_valet"
+                elif cache_file.exists():
+                    raw_macro[m_id] = _load_series_csv(cache_file)
+                    source_map[m_id] = "cache_fallback"
+                else:
+                    raw_macro[m_id] = {}
+                    source_map[m_id] = "missing"
             else:
-                series = fetch_fred_series(m_id, start, end, api_key=fred_key)
+                series = fetch_fred_series(meta.get("fred_id", m_id), start, end, api_key=fred_key)
                 if series:
                     _save_series_csv(cache_file, series)
                     raw_macro[m_id] = series

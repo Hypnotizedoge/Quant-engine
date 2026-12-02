@@ -6,81 +6,92 @@
   <title>Quant Tilt Agent — Multi-Filter Live Dashboard</title>
   <style>
     :root {
-      --bg: #0b0f17;
-      --surface: #121826;
-      --surface-2: #182032;
-      --border: #232d42;
-      --text: #e6edf7;
-      --muted: #8b9bb4;
+      --bg: #080c14;
+      --surface: #111827;
+      --surface-2: #162033;
+      --border: rgba(148, 163, 184, 0.15);
+      --text: #e8eef8;
+      --muted: #94a3b8;
       --green: #22c55e;
-      --green-bg: rgba(34, 197, 94, 0.14);
-      --red: #f43f5e;
-      --red-bg: rgba(244, 63, 94, 0.14);
-      --amber: #f59e0b;
-      --amber-bg: rgba(245, 158, 11, 0.14);
+      --green-bg: rgba(34, 197, 94, 0.13);
+      --red: #fb7185;
+      --red-bg: rgba(244, 63, 94, 0.13);
+      --amber: #fbbf24;
+      --amber-bg: rgba(245, 158, 11, 0.13);
       --blue: #38bdf8;
-      --blue-bg: rgba(56, 189, 248, 0.14);
+      --blue-bg: rgba(56, 189, 248, 0.13);
       --purple: #a78bfa;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0b1120; }
+    ::-webkit-scrollbar-thumb { background: #26334d; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3b4f73; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
-      background: var(--bg);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at 18% 0%, #111c33 0%, #080c14 55%);
+      background-attachment: fixed;
       color: var(--text);
-      line-height: 1.45;
-      padding: 20px 24px 44px;
+      line-height: 1.5;
+      padding: 24px 28px 56px;
+      -webkit-font-smoothing: antialiased;
     }
-    .container { max-width: 1440px; margin: 0 auto; }
+    .container { max-width: 1380px; margin: 0 auto; }
     header {
       display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
-      gap: 14px; padding-bottom: 16px; border-bottom: 1px solid var(--border); margin-bottom: 18px;
+      gap: 14px; padding-bottom: 18px; border-bottom: 1px solid var(--border); margin-bottom: 18px;
     }
-    .title-group h1 { font-size: 1.38rem; font-weight: 700; letter-spacing: -0.02em; }
-    .subtitle { color: var(--muted); font-size: 0.84rem; margin-top: 2px; }
+    .title-group h1 { font-size: 1.48rem; font-weight: 700; letter-spacing: -0.025em; color: #f8fafc; }
+    .subtitle { color: var(--muted); font-size: 0.84rem; margin-top: 3px; }
     .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .badge {
       display: inline-flex; align-items: center; gap: 6px;
-      padding: 5px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 600;
-      border: 1px solid var(--border); background: var(--surface);
+      padding: 5px 11px; border-radius: 999px; font-size: 0.74rem; font-weight: 600;
+      border: 1px solid var(--border); background: rgba(17, 24, 39, 0.85);
+      letter-spacing: 0.01em;
     }
-    .badge.green { color: var(--green); background: var(--green-bg); border-color: rgba(34,197,94,.3); }
-    .badge.red { color: var(--red); background: var(--red-bg); border-color: rgba(244,63,94,.3); }
-    .badge.amber { color: var(--amber); background: var(--amber-bg); border-color: rgba(245,158,11,.3); }
-    .badge.blue { color: var(--blue); background: var(--blue-bg); border-color: rgba(56,189,248,.3); }
-    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+    .badge.green { color: #4ade80; background: var(--green-bg); border-color: rgba(34,197,94,.28); }
+    .badge.red { color: #fb7185; background: var(--red-bg); border-color: rgba(244,63,94,.28); }
+    .badge.amber { color: #fbbf24; background: var(--amber-bg); border-color: rgba(245,158,11,.28); }
+    .badge.blue { color: #38bdf8; background: var(--blue-bg); border-color: rgba(56,189,248,.28); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px rgba(34,197,94,0.75); }
     button {
-      background: #1d4ed8; color: #fff; border: none; border-radius: 8px;
-      padding: 7px 14px; font-size: 0.82rem; font-weight: 600; cursor: pointer;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #fff; border: 1px solid rgba(96,165,250,0.28);
+      border-radius: 9px; padding: 7px 14px; font-size: 0.80rem; font-weight: 600; cursor: pointer;
+      transition: all 0.16s ease;
     }
-    button:hover { background: #2563eb; }
-    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button:hover { background: linear-gradient(135deg, #3b82f6, #2563eb); transform: translateY(-0.5px); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
     .kpi-grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
-      gap: 12px; margin-bottom: 16px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px; margin-bottom: 18px;
     }
     .card {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: 12px; padding: 15px;
+      background: rgba(17, 24, 39, 0.88); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px 20px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.24);
     }
-    .kpi-label { font-size: 0.73rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
-    .kpi-val { font-size: 1.38rem; font-weight: 700; margin-top: 4px; }
-    .kpi-sub { font-size: 0.76rem; color: var(--muted); margin-top: 3px; }
-    .grid-2 { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; margin-bottom: 16px; }
-    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+    .kpi-label { font-size: 0.71rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
+    .kpi-val { font-size: 1.42rem; font-weight: 700; margin-top: 5px; color: #f8fafc; font-variant-numeric: tabular-nums; }
+    .kpi-sub { font-size: 0.76rem; color: var(--muted); margin-top: 4px; }
+    .grid-2 { display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; margin-bottom: 18px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 18px; margin-bottom: 18px; }
     @media (max-width: 1100px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
     .card-header {
       display: flex; justify-content: space-between; align-items: center;
-      margin-bottom: 11px; gap: 8px;
+      margin-bottom: 14px; gap: 10px;
     }
-    .card-title { font-size: 0.94rem; font-weight: 600; }
-    .card-note { font-size: 0.75rem; color: var(--muted); }
+    .card-title { font-size: 0.98rem; font-weight: 700; color: #f8fafc; letter-spacing: -0.01em; }
+    .card-note { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
     table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
     th {
-      text-align: left; color: var(--muted); font-weight: 600; font-size: 0.72rem;
-      text-transform: uppercase; letter-spacing: 0.04em;
-      padding: 7px 5px; border-bottom: 1px solid var(--border);
+      text-align: left; color: var(--muted); font-weight: 600; font-size: 0.70rem;
+      text-transform: uppercase; letter-spacing: 0.05em;
+      padding: 9px 8px; border-bottom: 1px solid var(--border);
     }
-    td { padding: 7px 5px; border-bottom: 1px solid rgba(35,45,66,0.55); }
+    td { padding: 9px 8px; border-bottom: 1px solid rgba(148, 163, 184, 0.09); }
+    tbody tr { transition: background 0.12s ease; }
+    tbody tr:hover { background: rgba(56, 189, 248, 0.045); }
     tr:last-child td { border-bottom: none; }
     .num { text-align: right; font-variant-numeric: tabular-nums; }
     .ticker { font-weight: 700; color: #fff; }
@@ -155,27 +166,29 @@
     .quad-plot-lbl { display: flex; justify-content: space-between; font-size: 0.65rem; color: var(--muted); margin-bottom: 2px; }
     /* Historical-Context Signal Gauge Rows (Step 2 UX) */
     .sig-group-hdr {
-      font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
-      color: var(--blue); margin: 10px 0 6px; padding-bottom: 3px; border-bottom: 1px solid rgba(56,189,248,0.18);
+      font-size: 0.70rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--blue); margin: 14px 0 8px; padding-bottom: 4px; border-bottom: 1px solid rgba(56,189,248,0.2);
     }
     .sig-group-hdr:first-child { margin-top: 2px; }
     .win-btn {
       background: transparent; border: 1px solid transparent; color: var(--muted);
-      font-size: 0.72rem; font-weight: 600; padding: 3px 9px; border-radius: 7px; cursor: pointer;
+      font-size: 0.72rem; font-weight: 600; padding: 4px 10px; border-radius: 7px; cursor: pointer;
       transition: all 0.14s ease;
     }
-    .win-btn:hover { color: var(--text); background: rgba(56,189,248,0.08); }
+    .win-btn:hover { color: var(--text); background: rgba(56,189,248,0.1); }
     .win-btn.active { background: rgba(56,189,248,0.18); color: #38bdf8; border-color: rgba(56,189,248,0.45); }
     .sig-row {
-      display: grid; grid-template-columns: 1fr auto; gap: 2px 10px;
-      padding: 6px 8px; margin-bottom: 5px; border-radius: 8px;
-      background: var(--surface-2); border: 1px solid rgba(35,45,66,0.75);
+      display: grid; grid-template-columns: 1fr auto; gap: 3px 10px;
+      padding: 8px 10px; margin-bottom: 6px; border-radius: 9px;
+      background: rgba(22, 32, 51, 0.72); border: 1px solid rgba(148, 163, 184, 0.11);
+      transition: border-color 0.14s ease, background 0.14s ease;
     }
-    .sig-row-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; grid-column: 1 / -1; }
-    .sig-name { font-size: 0.77rem; font-weight: 600; color: var(--text); }
-    .sig-val-wrap { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
-    .sig-val { font-size: 0.84rem; font-weight: 700; color: #fff; }
-    .sig-tag { font-size: 0.64rem; font-weight: 700; padding: 1px 6px; border-radius: 999px; text-transform: uppercase; }
+    .sig-row:hover { border-color: rgba(56, 189, 248, 0.35); background: rgba(22, 32, 51, 0.95); }
+    .sig-row-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; grid-column: 1 / -1; }
+    .sig-name { font-size: 0.76rem; font-weight: 600; color: var(--text); min-width: 0; line-height: 1.25; }
+    .sig-val-wrap { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; flex-shrink: 0; white-space: nowrap; }
+    .sig-val { font-size: 0.83rem; font-weight: 700; color: #fff; white-space: nowrap; }
+    .sig-tag { font-size: 0.63rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; text-transform: uppercase; white-space: nowrap; flex-shrink: 0; }
     .sig-tag.red { background: var(--red-bg); color: var(--red); }
     .sig-tag.amber { background: var(--amber-bg); color: var(--amber); }
     .sig-tag.green { background: var(--green-bg); color: var(--green); }
@@ -234,8 +247,13 @@
     }
   
     .funnel-stepper {
-      display: grid; grid-template-columns: repeat(3, 1fr) auto; gap: 8px;
-      margin-bottom: 18px; align-items: stretch;
+      position: sticky; top: 10px; z-index: 30;
+      display: grid; grid-template-columns: repeat(3, 1fr) auto; gap: 10px;
+      margin-bottom: 20px; align-items: stretch;
+      padding: 8px; border-radius: 14px;
+      background: rgba(8, 12, 20, 0.82); backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.38);
     }
     @media (max-width: 960px) { .funnel-stepper { grid-template-columns: 1fr 1fr; } }
     .fstep-btn {
@@ -411,8 +429,8 @@
     <div class="card" style="margin-bottom:14px;">
       <div class="card-header">
         <div>
-          <div class="card-title">Stage 1: Independent Top-Down Asset-Class Recommendation (Zero 60/40 Anchor · Uncapped 0–100%)</div>
-          <div class="card-note">Each asset class earns weight independently from 0% via Inverse Downside-Vol Risk Parity + Macro Kernel + Cash-Hurdle (60/40 shown strictly as passive reference)</div>
+          <div class="card-title">Stage 1: Top-Down Asset-Class Recommendation (60 / 20 / 20 Strategic Core · Uncapped 0–100% into SHY)</div>
+          <div class="card-note">Strategic capacity: 60% Equities · 20% Bonds &amp; Credit · 20% Gold &amp; Real Assets — each sleeve earns weight via Trend + Macro Kernel + Cash-Hurdle and scales into SHY during stress</div>
         </div>
       </div>
       <table>
@@ -420,7 +438,7 @@
           <tr>
             <th>Asset Class</th>
             <th class="num">Target</th>
-            <th class="num">60/40 Base</th>
+            <th class="num">60/20/20 Base</th>
             <th class="num">Active Tilt</th>
             <th>Tilt Visual</th>
           </tr>
@@ -429,45 +447,51 @@
       </table>
     </div>
 
-    <!-- 3 STAGE 2 HISTORICAL EQUITY CHARTS IN A SINGLE ROW (ABOVE REGION / STYLE / SECTOR TABLES) -->
-    <div class="grid-3" style="margin-bottom:14px;">
-      <div class="card">
-        <div class="card-header" style="margin-bottom:4px;">
-          <div>
-            <div class="card-title" style="font-size:0.86rem;">Historical · By Region (100% of Equities)</div>
-            <div class="card-note">SPY · EFA · EEM (2001–2026)</div>
-          </div>
-        </div>
-        <div class="legend" id="s2LegRegion" style="margin-bottom:6px;flex-wrap:wrap;gap:6px;font-size:0.7rem;"></div>
-        <div class="chart-wrap" id="s2WrapRegion" style="height:165px;">
-          <svg id="s2SvgRegion"></svg>
-          <div class="tooltip" id="s2TipRegion"></div>
+    <!-- STAGE 2: LARGE FULL-WIDTH REGIONAL EQUITY CHART -->
+    <div class="card" style="margin-bottom:14px;">
+      <div class="card-header" style="margin-bottom:6px;">
+        <div>
+          <div class="card-title">Stage 2 · Historical Regional Equity Allocation (100% of Equities)</div>
+          <div class="card-note">US (SPY) · Dev ex-US (EFA) · EM (EEM) · Canada (EWC) · Australia (EWA) + Defensive Cash (2001–2026)</div>
         </div>
       </div>
+      <div class="legend" id="s2LegRegion" style="margin-bottom:8px;flex-wrap:wrap;gap:10px;font-size:0.74rem;"></div>
+      <div class="chart-wrap" id="s2WrapRegion" style="height:210px;">
+        <svg id="s2SvgRegion"></svg>
+        <div class="tooltip" id="s2TipRegion"></div>
+      </div>
+    </div>
 
+    <!-- STAGE 3: STYLE / FACTOR (LEFT) & SECTOR (RIGHT) SIDE BY SIDE — INDEPENDENT PER-REGION GROUPS -->
+    <div class="grid-2" style="margin-bottom:14px;">
       <div class="card">
-        <div class="card-header" style="margin-bottom:4px;">
-          <div>
-            <div class="card-title" style="font-size:0.86rem;">Historical · By Style / Factor (100%)</div>
-            <div class="card-note">USMV · QUAL · MTUM · VLUE · QQQ · IWM (2001–2026)</div>
+        <div class="card-header" style="margin-bottom:6px;align-items:center;">
+          <div class="card-title" style="font-size:0.88rem;">Stage 3A · By Style / Factor</div>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;">
+            <button id="styReg-us" onclick="setStyleRegion('us')" style="padding:3px 8px;font-size:0.69rem;border-radius:6px;cursor:pointer;font-weight:700;background:rgba(56,189,248,0.22);color:#e0f2fe;border:1px solid #38bdf8;">US</button>
+            <button id="styReg-ca" onclick="setStyleRegion('ca')" style="padding:3px 8px;font-size:0.69rem;border-radius:6px;cursor:pointer;font-weight:500;background:rgba(15,23,42,0.75);color:#94a3b8;border:1px solid rgba(148,163,184,0.25);">Canada (TSX)</button>
+            <button id="styReg-au" onclick="setStyleRegion('au')" style="padding:3px 8px;font-size:0.69rem;border-radius:6px;cursor:pointer;font-weight:500;background:rgba(15,23,42,0.75);color:#94a3b8;border:1px solid rgba(148,163,184,0.25);">Australia (ASX)</button>
+            <button id="styReg-intl" onclick="setStyleRegion('intl')" style="padding:3px 8px;font-size:0.69rem;border-radius:6px;cursor:pointer;font-weight:500;background:rgba(15,23,42,0.75);color:#94a3b8;border:1px solid rgba(148,163,184,0.25);">Intl (EFA)</button>
           </div>
         </div>
-        <div class="legend" id="s2LegStyle" style="margin-bottom:6px;flex-wrap:wrap;gap:6px;font-size:0.7rem;"></div>
-        <div class="chart-wrap" id="s2WrapStyle" style="height:165px;">
+        <div class="legend" id="s2LegStyle" style="margin-bottom:6px;flex-wrap:wrap;gap:6px;font-size:0.70rem;"></div>
+        <div class="chart-wrap" id="s2WrapStyle" style="height:180px;">
           <svg id="s2SvgStyle"></svg>
           <div class="tooltip" id="s2TipStyle"></div>
         </div>
       </div>
 
       <div class="card">
-        <div class="card-header" style="margin-bottom:4px;">
-          <div>
-            <div class="card-title" style="font-size:0.86rem;">Historical · By S&amp;P 500 Sector (100%)</div>
-            <div class="card-note">11 GICS Sectors + Defensive Cash (2001–2026)</div>
+        <div class="card-header" style="margin-bottom:6px;align-items:center;">
+          <div class="card-title" style="font-size:0.88rem;">Stage 3B · By Sector</div>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;">
+            <button id="secReg-us" onclick="setSectorRegion('us')" style="padding:3px 8px;font-size:0.69rem;border-radius:6px;cursor:pointer;font-weight:700;background:rgba(56,189,248,0.22);color:#e0f2fe;border:1px solid #38bdf8;">US</button>
+            <button id="secReg-ca" onclick="setSectorRegion('ca')" style="padding:3px 8px;font-size:0.69rem;border-radius:6px;cursor:pointer;font-weight:500;background:rgba(15,23,42,0.75);color:#94a3b8;border:1px solid rgba(148,163,184,0.25);">Canada (TSX)</button>
+            <button id="secReg-au" onclick="setSectorRegion('au')" style="padding:3px 8px;font-size:0.69rem;border-radius:6px;cursor:pointer;font-weight:500;background:rgba(15,23,42,0.75);color:#94a3b8;border:1px solid rgba(148,163,184,0.25);">Australia (ASX)</button>
           </div>
         </div>
-        <div class="legend" id="s2LegSector" style="margin-bottom:6px;flex-wrap:wrap;gap:6px;font-size:0.7rem;"></div>
-        <div class="chart-wrap" id="s2WrapSector" style="height:165px;">
+        <div class="legend" id="s2LegSector" style="margin-bottom:6px;flex-wrap:wrap;gap:6px;font-size:0.70rem;"></div>
+        <div class="chart-wrap" id="s2WrapSector" style="height:180px;">
           <svg id="s2SvgSector"></svg>
           <div class="tooltip" id="s2TipSector"></div>
         </div>
@@ -480,6 +504,11 @@
           <div class="card-title">Stage 2: Inside the Equities Sleeve (Mutually Exclusive 100% Recommendations — Pick One)</div>
           <div class="card-note">Live recommended weights only (each column sums to 100% of Equities · see Step 2 for all upstream signal scores &amp; calculations)</div>
         </div>
+        <button id="symLegendBtn" onclick="const p=document.getElementById('symLegendPanel'); const open=p.style.display==='block'; p.style.display=open?'none':'block'; this.textContent=open?'ⓘ Symbol Legend':'✕ Hide Symbol Legend';" style="background:rgba(56,189,248,0.14);color:#7dd3fc;border:1px solid rgba(56,189,248,0.4);padding:5px 10px;font-size:0.72rem;border-radius:7px;cursor:pointer;white-space:nowrap;">ⓘ Symbol Legend</button>
+      </div>
+      <div id="symLegendPanel" style="display:none;margin-bottom:14px;background:rgba(11,17,32,0.88);border:1px solid rgba(56,189,248,0.3);border-radius:10px;padding:12px 14px;">
+        <div style="font-size:0.76rem;font-weight:700;color:#7dd3fc;margin-bottom:8px;">ETF Symbol Reference Legend</div>
+        <div id="symLegendGrid" class="grid-3" style="margin-bottom:0;gap:12px;font-size:0.72rem;"></div>
       </div>
       <div class="grid-3" style="margin-bottom:0;gap:14px;">
         <div>
@@ -495,7 +524,7 @@
           </table>
         </div>
         <div>
-          <div style="font-size:0.74rem;font-weight:700;color:var(--blue);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px;">By Style / Factor (100%)</div>
+          <div id="eqStyleHead" style="font-size:0.74rem;font-weight:700;color:var(--blue);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px;">By Style / Factor · US (100%)</div>
           <table>
             <thead>
               <tr>
@@ -507,7 +536,7 @@
           </table>
         </div>
         <div>
-          <div style="font-size:0.74rem;font-weight:700;color:var(--blue);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px;">By S&amp;P 500 Sector (100%)</div>
+          <div id="eqSectorHead" style="font-size:0.74rem;font-weight:700;color:var(--blue);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px;">By Sector · US (100%)</div>
           <table>
             <thead>
               <tr>
@@ -529,8 +558,13 @@
     <section id="panel-signals" class="funnel-panel">
     <div id="sec-signals" class="upstream-banner" style="margin-top:4px;">↑ Drives the Recommendation Above · Upstream Signal Generators</div>
     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:4px 0 10px;">
-      <div class="section-tag" style="margin:0;"><span class="step-num">Level 2</span> Upstream Signal Generators (Daily Credit/Liquidity · Downside Semi-Vol · Cash-Hurdle)</div>
-      <div id="sigWinBar" style="display:flex;align-items:center;gap:5px;background:rgba(15,23,42,0.85);border:1px solid var(--border);border-radius:10px;padding:4px 6px;">
+      <div class="section-tag" style="margin:0;"><span class="step-num">Step 2</span> Upstream Signal Generators (Financial Conditions · Downside Volatility · Cash Hurdle)</div>
+      <div id="sigWinBar" style="display:flex;align-items:center;gap:5px;background:rgba(15,23,42,0.85);border:1px solid var(--border);border-radius:10px;padding:4px 8px;flex-wrap:wrap;">
+        <span style="font-size:0.69rem;color:#94a3b8;display:inline-flex;align-items:center;gap:8px;padding-right:8px;border-right:1px solid rgba(148,163,184,0.2);">
+          <span><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#22c55e;margin-right:4px;"></i>Buy</span>
+          <span><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#38bdf8;margin-right:4px;"></i>Normal</span>
+          <span><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#f43f5e;margin-right:4px;"></i>Bad</span>
+        </span>
         <span style="font-size:0.7rem;color:var(--muted);font-weight:600;padding:0 5px;text-transform:uppercase;letter-spacing:0.04em;">Context Window:</span>
         <button class="win-btn active" data-win="all" onclick="setSignalWindow('all')">All (25Y)</button>
         <button class="win-btn" data-win="10y" onclick="setSignalWindow('10y')">10Y</button>
@@ -543,7 +577,7 @@
       <div class="card">
         <div class="card-header">
           <div>
-            <div class="card-title">1. Daily Credit, Rate-Shock &amp; Inflation</div>
+            <div class="card-title">1. Financial Conditions, Rates &amp; Inflation</div>
             <div class="card-note" id="macroRegimePill">Regime: —</div>
           </div>
         </div>
@@ -553,8 +587,8 @@
       <div class="card">
         <div class="card-header">
           <div>
-            <div class="card-title">2. Pure Downside Semi-Vol Overlay</div>
-            <div class="card-note" id="volRegimePill">63d Bad-Vol Anchor (Patton–Sheppard)</div>
+            <div class="card-title">2. Downside Volatility &amp; Regional Macro</div>
+            <div class="card-note" id="volRegimePill">3-Month Downside Volatility &amp; Canada / Australia Overlays</div>
           </div>
         </div>
         <div class="macro-pills" id="volCorrPills"></div>
@@ -563,15 +597,15 @@
       <div class="card">
         <div class="card-header">
           <div>
-            <div class="card-title">3. Cash-Hurdle Gate (vs. SHY)</div>
-            <div class="card-note">Failing assets trim into SHY</div>
+            <div class="card-title">3. Cash-Hurdle Gate (vs. Short-Term Treasuries)</div>
+            <div class="card-note">Assets trailing Cash (SHY) are trimmed defensively</div>
           </div>
         </div>
         <table>
           <thead>
             <tr>
               <th>Asset</th>
-              <th class="num">Excess vs SHY</th>
+              <th class="num">Excess vs. Cash</th>
               <th class="num">Gate</th>
             </tr>
           </thead>
@@ -585,10 +619,10 @@
       <div class="card-header" style="margin-bottom:10px;align-items:flex-start;">
         <div>
           <div class="card-title" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span>Additional Context &amp; Research Diagnostics</span>
+            <span>Per-Asset-Class Dip Quality &amp; Implied Volatility Context</span>
             <span class="badge" style="background:rgba(167,139,250,0.16);color:#c4b5fd;border:1px solid rgba(167,139,250,0.45);padding:2px 8px;font-size:0.68rem;">CONTEXT ONLY · 0% WEIGHT IN MODEL</span>
           </div>
-          <div class="card-note">Empirical research monitors displayed for human judgment — NOT included in automated portfolio weights</div>
+          <div class="card-note">All Stage 1 &amp; Regional assets — Dip Quality, Implied Volatility percentiles, Distance vs. 200-Day Average &amp; US Sector Correlation (not in automated weights)</div>
         </div>
         <button id="ctxInfoBtn" onclick="const p=document.getElementById('ctxInfoPanel'); const open=p.style.display==='block'; p.style.display=open?'none':'block'; this.textContent=open?'ⓘ How to Read (Tops & Bottoms)':'✕ Close Guide';" style="background:rgba(167,139,250,0.16);color:#e9d5ff;border:1px solid rgba(167,139,250,0.45);padding:5px 10px;font-size:0.72rem;border-radius:7px;cursor:pointer;white-space:nowrap;">ⓘ How to Read (Tops &amp; Bottoms)</button>
       </div>
@@ -639,15 +673,25 @@
           <b>Note on Gold (<code>^GVZ</code>):</b> Unlike Equity <code>^VIX</code>, Gold volatility is two-sided — high <code>^GVZ</code> <i>above</i> MA200 flags <b>Blow-off Vol</b>, while high <code>^GVZ</code> <i>below</i> MA200 flags <b>Liquidation Vol</b> (historically ultra-rare, <code>n=3</code> weeks since 2008 — treat as active stress, not an automatic bounce).
         </div>
       </div>
-      <div class="grid-3" id="additionalContextGrid" style="gap:10px;"></div>
-      <div id="assetClassContextWrap" style="margin-top:12px;"></div>
+      <div id="washoutWatchBanner" style="margin-bottom:10px;"></div>
+      <div id="ctxGroupBar" style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px;">
+        <button id="ctxGrp-core" onclick="setCtxGroup('core')" style="padding:4px 9px;font-size:0.71rem;border-radius:7px;cursor:pointer;font-weight:700;background:rgba(167,139,250,0.22);color:#e9d5ff;border:1px solid #a78bfa;">Core Assets &amp; Regions</button>
+        <button id="ctxGrp-style_us" onclick="setCtxGroup('style_us')" style="padding:4px 9px;font-size:0.71rem;border-radius:7px;cursor:pointer;font-weight:500;background:rgba(15,23,42,0.75);color:#94a3b8;border:1px solid rgba(148,163,184,0.25);">Styles · US</button>
+        <button id="ctxGrp-style_ca" onclick="setCtxGroup('style_ca')" style="padding:4px 9px;font-size:0.71rem;border-radius:7px;cursor:pointer;font-weight:500;background:rgba(15,23,42,0.75);color:#94a3b8;border:1px solid rgba(148,163,184,0.25);">Styles · Canada</button>
+        <button id="ctxGrp-style_au" onclick="setCtxGroup('style_au')" style="padding:4px 9px;font-size:0.71rem;border-radius:7px;cursor:pointer;font-weight:500;background:rgba(15,23,42,0.75);color:#94a3b8;border:1px solid rgba(148,163,184,0.25);">Styles · Australia</button>
+        <button id="ctxGrp-style_intl" onclick="setCtxGroup('style_intl')" style="padding:4px 9px;font-size:0.71rem;border-radius:7px;cursor:pointer;font-weight:500;background:rgba(15,23,42,0.75);color:#94a3b8;border:1px solid rgba(148,163,184,0.25);">Styles · Intl</button>
+        <button id="ctxGrp-sector_us" onclick="setCtxGroup('sector_us')" style="padding:4px 9px;font-size:0.71rem;border-radius:7px;cursor:pointer;font-weight:500;background:rgba(15,23,42,0.75);color:#94a3b8;border:1px solid rgba(148,163,184,0.25);">Sectors · US</button>
+        <button id="ctxGrp-sector_ca" onclick="setCtxGroup('sector_ca')" style="padding:4px 9px;font-size:0.71rem;border-radius:7px;cursor:pointer;font-weight:500;background:rgba(15,23,42,0.75);color:#94a3b8;border:1px solid rgba(148,163,184,0.25);">Sectors · Canada</button>
+        <button id="ctxGrp-sector_au" onclick="setCtxGroup('sector_au')" style="padding:4px 9px;font-size:0.71rem;border-radius:7px;cursor:pointer;font-weight:500;background:rgba(15,23,42,0.75);color:#94a3b8;border:1px solid rgba(148,163,184,0.25);">Sectors · Australia</button>
+      </div>
+      <div id="assetClassContextWrap"></div>
     </div>
 
     <div class="grid-2" style="margin-bottom:14px;">
       <div class="card">
         <div class="card-header">
-          <div class="card-title">Upstream Sector Signal Rankings (11 S&amp;P Sectors)</div>
-          <div class="card-note">55% Trend + 45% Empirical Kernel · Cash-hurdle gated</div>
+          <div class="card-title">Upstream Sector Signal Rankings (US, Canada &amp; Australia)</div>
+          <div class="card-note">55% Price Trend + 45% Macro Kernel · Ranked independently per region</div>
         </div>
         <div class="picks-strip" id="sectorPicks"></div>
         <div id="sectorBars"></div>
@@ -837,18 +881,31 @@
     <div class="kpi-grid" id="kpiGrid"></div>
 
     <div class="card" style="margin-bottom:14px;">
-      <div class="card-header">
+      <div class="card-header" style="align-items:flex-start;gap:10px;flex-wrap:wrap;">
         <div>
           <div class="card-title">25-Year Risk-Adjusted Growth of $100 (2001–2026, Net of 10 bps Cost)</div>
-          <div class="card-note" id="curveStats">Strict shift(1) execution lag · Point-in-time FRED lags · Hover for exact values</div>
+          <div class="card-note" id="curveStats">Drag on chart or scroll wheel to zoom · Double-click to reset · Hover for exact values</div>
         </div>
-        <div class="legend">
-          <span><i class="swatch" style="background:var(--blue)"></i>Top-Down Agent</span>
-          <span><i class="swatch" style="background:#64748b"></i>60/40 Benchmark</span>
+        <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
+          <button class="win-btn active" id="eqZ-all" onclick="setEqZoom('all')" style="padding:3px 7px;font-size:0.69rem;">All</button>
+          <button class="win-btn" id="eqZ-01" onclick="setEqZoom('2001-01','2003-06','01')" style="padding:3px 7px;font-size:0.69rem;">01–03</button>
+          <button class="win-btn" id="eqZ-07" onclick="setEqZoom('2007-06','2010-06','07')" style="padding:3px 7px;font-size:0.69rem;">07–10</button>
+          <button class="win-btn" id="eqZ-11" onclick="setEqZoom('2011-01','2016-06','11')" style="padding:3px 7px;font-size:0.69rem;">11–16</button>
+          <button class="win-btn" id="eqZ-18" onclick="setEqZoom('2018-06','2021-06','18')" style="padding:3px 7px;font-size:0.69rem;">18–21</button>
+          <button class="win-btn" id="eqZ-22" onclick="setEqZoom('2021-10','2026-12','22')" style="padding:3px 7px;font-size:0.69rem;">22–26</button>
+          <button onclick="resetEqZoom()" style="padding:3px 8px;font-size:0.69rem;border-radius:6px;cursor:pointer;background:rgba(15,23,42,0.8);color:#cbd5e1;border:1px solid rgba(148,163,184,0.3);">↺ Reset</button>
+          <button id="eqExpandBtn" onclick="toggleEqExpand()" style="padding:3px 8px;font-size:0.69rem;border-radius:6px;cursor:pointer;background:rgba(56,189,248,0.14);color:#7dd3fc;border:1px solid rgba(56,189,248,0.4);">⤢ Expand</button>
         </div>
       </div>
-      <div class="chart-wrap" id="chartWrap">
-        <svg id="equitySvg"></svg>
+      <div class="legend" style="flex-wrap:wrap;gap:12px;margin-bottom:8px;">
+        <span><i class="swatch" style="background:var(--blue)"></i>Top-Down Agent</span>
+        <span><i class="swatch" style="background:#94a3b8"></i>60/40 Benchmark</span>
+        <span><i class="swatch" style="background:#f43f5e;height:9px;"></i>5/5 Signals (Red)</span>
+        <span><i class="swatch" style="background:#f97316;height:9px;"></i>4/5 Signals (Amber)</span>
+        <span><i class="swatch" style="background:#facc15;height:9px;"></i>3/5 Signals (Yellow)</span>
+      </div>
+      <div class="chart-wrap" id="chartWrap" style="height:270px;user-select:none;">
+        <svg id="equitySvg" style="width:100%;height:100%;cursor:crosshair;"></svg>
         <div class="tooltip" id="chartTooltip"></div>
       </div>
     </div>
@@ -907,13 +964,73 @@
       }).join("");
     }
 
-    function renderEquityChart(curve) {
+    window._fullEqCurve = [];
+    window._eqZoomRange = null; // [startIdx, endIdx]
+    window._eqExpanded = false;
+
+    window.setEqZoom = function(startDate, endDate, btnKey) {
+      const full = window._fullEqCurve || [];
+      if (!full.length) return;
+      ["all", "01", "07", "11", "18", "22"].forEach(k => {
+        const b = document.getElementById("eqZ-" + k);
+        if (b) b.classList.toggle("active", k === (startDate === "all" ? "all" : btnKey));
+      });
+      if (startDate === "all") {
+        window._eqZoomRange = null;
+      } else {
+        let i0 = full.findIndex(p => p.date >= startDate);
+        if (i0 < 0) i0 = 0;
+        let i1 = full.length - 1;
+        for (let i = full.length - 1; i >= 0; i--) {
+          if (full[i].date <= endDate + "-31") { i1 = i; break; }
+        }
+        if (i1 - i0 < 4) { i0 = 0; i1 = full.length - 1; }
+        window._eqZoomRange = [i0, i1];
+      }
+      renderEquityChart(full, true);
+    };
+
+    window.resetEqZoom = function() {
+      window.setEqZoom("all");
+    };
+
+    window.toggleEqExpand = function() {
+      window._eqExpanded = !window._eqExpanded;
+      const wrap = document.getElementById("chartWrap");
+      const btn = document.getElementById("eqExpandBtn");
+      if (wrap) wrap.style.height = window._eqExpanded ? "470px" : "270px";
+      if (btn) btn.textContent = window._eqExpanded ? "⤡ Collapse" : "⤢ Expand";
+      if (window._fullEqCurve && window._fullEqCurve.length) {
+        renderEquityChart(window._fullEqCurve, true);
+      }
+    };
+
+    function renderEquityChart(fullCurve, keepZoom = false) {
       const svg = document.getElementById("equitySvg");
       const wrap = document.getElementById("chartWrap");
       const tip = document.getElementById("chartTooltip");
-      if (!curve || curve.length < 2) return;
+      if (!fullCurve || fullCurve.length < 2) return;
+      window._fullEqCurve = fullCurve;
+      if (!keepZoom) window._eqZoomRange = null;
 
-      const W = 620, H = 240, padL = 44, padR = 14, padT = 12, padB = 24;
+      const r0 = window._eqZoomRange ? Math.max(0, window._eqZoomRange[0]) : 0;
+      const r1 = window._eqZoomRange ? Math.min(fullCurve.length - 1, window._eqZoomRange[1]) : fullCurve.length - 1;
+      const curve = fullCurve.slice(r0, r1 + 1);
+      if (curve.length < 2) return;
+
+      // Update zoomed window summary stats
+      const statsEl = document.getElementById("curveStats");
+      if (statsEl) {
+        const sRet = ((curve[curve.length - 1].strat / curve[0].strat) - 1) * 100;
+        const bRet = ((curve[curve.length - 1].bench / curve[0].bench) - 1) * 100;
+        const c5 = curve.filter(p => (p.flags || 0) >= 5).length;
+        const c4 = curve.filter(p => (p.flags || 0) === 4).length;
+        const c3 = curve.filter(p => (p.flags || 0) === 3).length;
+        statsEl.innerHTML =
+          `<b>${curve[0].date} → ${curve[curve.length - 1].date}</b> · Agent <b>${sRet >= 0 ? "+" : ""}${sRet.toFixed(1)}%</b> vs 60/40 <b>${bRet >= 0 ? "+" : ""}${bRet.toFixed(1)}%</b> · Weeks: <span style="color:#f43f5e">${c5} Red</span> / <span style="color:#f97316">${c4} Amber</span> / <span style="color:#facc15">${c3} Yellow</span> · Drag or scroll to zoom · Double-click to reset`;
+      }
+
+      const W = 1120, H = window._eqExpanded ? 440 : 270, padL = 52, padR = 16, padT = 14, padB = 26;
       const vals = curve.flatMap(p => [p.strat, p.bench]);
       const minV = Math.min(...vals) * 0.96;
       const maxV = Math.max(...vals) * 1.03;
@@ -922,44 +1039,141 @@
       const y = v => padT + (1 - (v - minV) / (maxV - minV)) * (H - padT - padB);
       const pathFor = key => curve.map((p, i) => `${i === 0 ? "M" : "L"}${x(i).toFixed(1)},${y(p[key]).toFixed(1)}`).join(" ");
 
+      // Vertical highlight bands for 5/5 Red, 4/5 Amber, 3/5 Yellow signal alerts
+      const bandW = Math.max(1.8, (W - padL - padR) / Math.max(1, curve.length - 1));
+      const flagColors = {
+        5: "rgba(244, 63, 94, 0.36)",
+        4: "rgba(249, 115, 22, 0.28)",
+        3: "rgba(250, 204, 21, 0.20)",
+      };
+      let alertBands = "";
+      for (let i = 0; i < curve.length; i++) {
+        const nf = Number(curve[i].flags || 0);
+        if (nf >= 3) {
+          const fill = flagColors[nf] || flagColors[3];
+          const bx = Math.max(padL, x(i) - bandW / 2);
+          alertBands += `<rect x="${bx.toFixed(1)}" y="${padT}" width="${(bandW + 0.6).toFixed(1)}" height="${H - padT - padB}" fill="${fill}" />`;
+        }
+      }
+
       let grid = "";
       for (let g = 0; g <= 4; g++) {
         const gv = minV + (g / 4) * (maxV - minV);
         const gy = y(gv);
         grid += `<line x1="${padL}" y1="${gy}" x2="${W - padR}" y2="${gy}" stroke="#1f293d" stroke-dasharray="3,3" />`;
-        grid += `<text x="${padL - 6}" y="${gy + 4}" text-anchor="end" fill="#8b9bb4" font-size="10">$${gv.toFixed(0)}</text>`;
+        grid += `<text x="${padL - 6}" y="${gy + 4}" text-anchor="end" fill="#8b9bb4" font-size="11">$${gv.toFixed(0)}</text>`;
       }
-      const step = Math.floor(curve.length / 5);
+      const nTicks = Math.min(8, Math.max(3, Math.floor(curve.length / 8)));
+      const step = Math.max(1, Math.floor((curve.length - 1) / nTicks));
+      const showYm = curve.length < 220;
       for (let i = 0; i < curve.length; i += step) {
-        grid += `<text x="${x(i)}" y="${H - 5}" text-anchor="middle" fill="#8b9bb4" font-size="10">${curve[i].date.slice(0, 7)}</text>`;
+        grid += `<text x="${x(i)}" y="${H - 5}" text-anchor="middle" fill="#8b9bb4" font-size="11">${showYm ? curve[i].date.slice(0, 7) : curve[i].date.slice(0, 4)}</text>`;
       }
 
       svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
       svg.innerHTML = `
+        ${alertBands}
         ${grid}
-        <path d="${pathFor("bench")}" fill="none" stroke="#64748b" stroke-width="1.8" />
-        <path d="${pathFor("strat")}" fill="none" stroke="#38bdf8" stroke-width="2.4" />
-        <line id="hoverLine" x1="0" y1="${padT}" x2="0" y2="${H - padB}" stroke="#475569" stroke-dasharray="2,2" style="display:none"/>
+        <path d="${pathFor("bench")}" fill="none" stroke="#94a3b8" stroke-width="1.9" />
+        <path d="${pathFor("strat")}" fill="none" stroke="#38bdf8" stroke-width="2.5" />
+        <rect id="eqDragBox" x="0" y="${padT}" width="0" height="${H - padT - padB}" fill="rgba(56,189,248,0.18)" stroke="#38bdf8" stroke-width="1" style="display:none"/>
+        <line id="hoverLine" x1="0" y1="${padT}" x2="0" y2="${H - padB}" stroke="#f8fafc" stroke-width="1.2" stroke-dasharray="2,2" style="display:none"/>
       `;
+
+      let dragStartIdx = null;
+      const clientToIdx = (clientX) => {
+        const rect = svg.getBoundingClientRect();
+        const relX = ((clientX - rect.left) / rect.width) * W;
+        return Math.max(0, Math.min(curve.length - 1, Math.round(((relX - padL) / (W - padL - padR)) * (curve.length - 1))));
+      };
+
+      svg.onmousedown = (e) => {
+        if (e.button !== 0) return;
+        dragStartIdx = clientToIdx(e.clientX);
+        const box = document.getElementById("eqDragBox");
+        if (box) {
+          box.setAttribute("x", x(dragStartIdx));
+          box.setAttribute("width", 0);
+          box.style.display = "block";
+        }
+      };
+
+      svg.onmouseup = (e) => {
+        if (dragStartIdx === null) return;
+        const dragEndIdx = clientToIdx(e.clientX);
+        const box = document.getElementById("eqDragBox");
+        if (box) box.style.display = "none";
+        const a = Math.min(dragStartIdx, dragEndIdx);
+        const b = Math.max(dragStartIdx, dragEndIdx);
+        dragStartIdx = null;
+        if (b - a >= 4) {
+          window._eqZoomRange = [r0 + a, r0 + b];
+          ["all", "01", "07", "11", "18", "22"].forEach(k => {
+            const btn = document.getElementById("eqZ-" + k);
+            if (btn) btn.classList.remove("active");
+          });
+          renderEquityChart(fullCurve, true);
+        }
+      };
+
+      svg.ondblclick = () => window.resetEqZoom();
+
+      svg.onwheel = (e) => {
+        e.preventDefault();
+        const curLen = r1 - r0 + 1;
+        const centerLocal = clientToIdx(e.clientX);
+        const centerGlobal = r0 + centerLocal;
+        const zoomFactor = e.deltaY < 0 ? 0.72 : 1.38;
+        const newLen = Math.max(12, Math.min(fullCurve.length, Math.round(curLen * zoomFactor)));
+        if (newLen >= fullCurve.length) {
+          window.resetEqZoom();
+          return;
+        }
+        const frac = centerLocal / Math.max(1, curLen - 1);
+        let nr0 = Math.round(centerGlobal - frac * (newLen - 1));
+        nr0 = Math.max(0, Math.min(fullCurve.length - newLen, nr0));
+        window._eqZoomRange = [nr0, nr0 + newLen - 1];
+        ["all", "01", "07", "11", "18", "22"].forEach(k => {
+          const btn = document.getElementById("eqZ-" + k);
+          if (btn) btn.classList.remove("active");
+        });
+        renderEquityChart(fullCurve, true);
+      };
 
       svg.onmousemove = (e) => {
         const rect = svg.getBoundingClientRect();
-        const relX = ((e.clientX - rect.left) / rect.width) * W;
-        const idx = Math.max(0, Math.min(curve.length - 1, Math.round(((relX - padL) / (W - padL - padR)) * (curve.length - 1))));
+        const idx = clientToIdx(e.clientX);
+        if (dragStartIdx !== null) {
+          const box = document.getElementById("eqDragBox");
+          if (box) {
+            const x1 = x(Math.min(dragStartIdx, idx));
+            const x2 = x(Math.max(dragStartIdx, idx));
+            box.setAttribute("x", x1);
+            box.setAttribute("width", Math.max(1, x2 - x1));
+          }
+        }
         const pt = curve[idx];
         const line = document.getElementById("hoverLine");
         line.setAttribute("x1", x(idx));
         line.setAttribute("x2", x(idx));
         line.style.display = "block";
         tip.style.display = "block";
-        tip.style.left = `${Math.min(wrap.clientWidth - 190, Math.max(10, e.clientX - rect.left + 14))}px`;
+        tip.style.left = `${Math.min(wrap.clientWidth - 230, Math.max(10, e.clientX - rect.left + 14))}px`;
         tip.style.top = `12px`;
+        const nf = Number(pt.flags || 0);
+        const fCol = nf >= 5 ? "#f43f5e" : nf === 4 ? "#f97316" : nf === 3 ? "#facc15" : "#64748b";
+        const fList = (pt.flag_names && pt.flag_names.length) ? pt.flag_names.join(" · ") : "None";
+        const fHtml = `<div style="margin-top:4px;padding-top:4px;border-top:1px solid rgba(255,255,255,0.12);color:${fCol};font-size:0.72rem;"><b>Alerts: ${nf}/5</b> (${fList})</div>`;
         tip.innerHTML = `
           <div style="font-weight:700;margin-bottom:4px;">${pt.date}</div>
-          <div style="color:#38bdf8">4-Filter Agent: <b>$${pt.strat.toFixed(2)}</b> (DD ${pt.strat_dd}%)</div>
-          <div style="color:#94a3b8">60/40 Base: <b>$${pt.bench.toFixed(2)}</b> (DD ${pt.bench_dd}%)</div>`;
+          <div style="color:#38bdf8">Top-Down Agent: <b>$${pt.strat.toFixed(2)}</b> (DD ${pt.strat_dd}%)</div>
+          <div style="color:#94a3b8">60/40 Base: <b>$${pt.bench.toFixed(2)}</b> (DD ${pt.bench_dd}%)</div>
+          ${fHtml}`;
       };
       svg.onmouseleave = () => {
+        dragStartIdx = null;
+        const box = document.getElementById("eqDragBox");
+        if (box) box.style.display = "none";
         const line = document.getElementById("hoverLine");
         if (line) line.style.display = "none";
         tip.style.display = "none";
@@ -1119,9 +1333,9 @@
         }
 
         const baseBuckets = {
-          "Equities": { base: 60.0, sub: "US Core, Int'l Developed, EM, Sectors & Styles" },
-          "Sovereign Bonds": { base: 35.0, sub: "Intermediate & Long US Treasuries (IEF, TLT)" },
-          "Real Assets (Gold/Comm)": { base: 5.0, sub: "Gold & Broad Commodities (GLD, DBC)" },
+          "Equities": { base: 60.0, sub: "US (SPY), Canada (EWC), Australia (EWA), Dev ex-US (EFA), EM (EEM)" },
+          "Sovereign Bonds": { base: 20.0, sub: "Treasuries & Corporate Credit (IEF, TLT, LQD, HYG)" },
+          "Real Assets (Gold/Comm)": { base: 20.0, sub: "Gold & Broad Commodities (GLD, DBC)" },
           "Defensive Cash (SHY)": { base: 0.0, sub: "Short-Term US Treasuries / Cash (SHY)" },
         };
         document.getElementById("assetClassBody").innerHTML = Object.entries(td.stage1_macro_buckets).map(([k, v]) => {
@@ -1273,17 +1487,14 @@
         const c = sctx[ctxKey] || { pct: 50, med: null, p10: null, p90: null };
         const pct = c.pct ?? 50;
         const riskPct = higherIsRisk ? pct : (100 - pct);
-        const cls = riskPct >= 82 ? "red" : riskPct >= 65 ? "amber" : riskPct <= 25 ? "green" : "blue";
-        const tag = riskPct >= 82 ? "HIGH STRESS" : riskPct >= 65 ? "ELEVATED" : riskPct <= 25 ? "CALM" : "NORMAL";
-        const dotCol = cls === "red" ? "#f43f5e" : cls === "amber" ? "#f59e0b" : cls === "green" ? "#22c55e" : "#38bdf8";
+        const dotCol = riskPct >= 75 ? "#f43f5e" : riskPct <= 25 ? "#22c55e" : "#38bdf8";
         const medStr = c.med !== null && c.med !== undefined ? `${wLbl} Med ${c.med}${suffix}` : `${wLbl} context`;
         return `
           <div class="sig-row">
             <div class="sig-row-top">
               <span class="sig-name">${label}</span>
               <span class="sig-val-wrap">
-                <span class="sig-val">${fmtVal ?? "—"}</span>
-                <span class="sig-tag ${cls}">${tag}</span>
+                <span class="sig-val" style="color:${dotCol}">${fmtVal ?? "—"}</span>
               </span>
             </div>
             <div class="sig-gauge-wrap">
@@ -1303,103 +1514,94 @@
         mEl.style.display = "block";
         mEl.innerHTML =
           `<div class="sig-group-hdr">A. Daily Credit &amp; Liquidity (${wLbl} Context)</div>` +
-          renderSigRow("Daily HF-FCI Stress", d.HF_FCI_STRESS, fmtS(d.HF_FCI_STRESS), "HF_FCI_STRESS", true, "") +
-          renderSigRow("VIX (^VIX · 0d)", d.VIX, d.VIX, "VIX", true, "") +
-          renderSigRow("HYG / IEF 63d Credit", d.HYG_IEF_63D_PCT, fmtS(d.HYG_IEF_63D_PCT, "%"), "HYG_IEF_63D_PCT", false, "%") +
-          renderSigRow("USD 63d Liquidity Shock", d.USD_63D_PCT, fmtS(d.USD_63D_PCT, "%"), "USD_63D_PCT", true, "%") +
-          `<div class="sig-group-hdr">B. Rate &amp; Bond-Hedge Shock</div>` +
-          renderSigRow("TLT DnVol 21d (MOVE Proxy)", d.TLT_VOL_21D_PCT, d.TLT_VOL_21D_PCT !== null ? d.TLT_VOL_21D_PCT + "%" : "—", "TLT_VOL_21D_PCT", true, "%") +
-          renderSigRow("Δ10Y Real Yield (63d)", d.DFII10_63D_CHG, fmtS(d.DFII10_63D_CHG, "%"), "DFII10_63D_CHG", true, "%") +
+          renderSigRow("Daily Financial Conditions Stress", d.HF_FCI_STRESS, fmtS(d.HF_FCI_STRESS), "HF_FCI_STRESS", true, "") +
+          renderSigRow("S&P 500 Implied Volatility (VIX)", d.VIX, d.VIX, "VIX", true, "") +
+          renderSigRow("High-Yield vs. Treasury Spread (3-Month)", d.HYG_IEF_63D_PCT, fmtS(d.HYG_IEF_63D_PCT, "%"), "HYG_IEF_63D_PCT", false, "%") +
+          renderSigRow("US Dollar Liquidity Squeeze (3-Month)", d.USD_63D_PCT, fmtS(d.USD_63D_PCT, "%"), "USD_63D_PCT", true, "%") +
+          `<div class="sig-group-hdr">B. Interest Rate &amp; Bond-Hedge Shock</div>` +
+          renderSigRow("Long Treasury Downside Volatility (1-Month)", d.TLT_VOL_21D_PCT, d.TLT_VOL_21D_PCT !== null ? d.TLT_VOL_21D_PCT + "%" : "—", "TLT_VOL_21D_PCT", true, "%") +
+          renderSigRow("10-Year Real Yield Change (3-Month)", d.DFII10_63D_CHG, fmtS(d.DFII10_63D_CHG, "%"), "DFII10_63D_CHG", true, "%") +
           `<div class="sig-group-hdr">C. 4-Channel Granular Inflation</div>` +
-          renderSigRow("Employee Wage Push YoY (38d)", d.WAGE_YOY_PCT, d.WAGE_YOY_PCT !== null ? d.WAGE_YOY_PCT + "%" : "—", "WAGE_YOY_PCT", true, "%") +
-          renderSigRow("PPI Margin Squeeze (PPI−CPI)", d.PPI_SQUEEZE_PCT, fmtS(d.PPI_SQUEEZE_PCT, "%"), "PPI_SQUEEZE_PCT", true, "%") +
-          renderSigRow("Supercore Ex-Shelter Accel", d.SUPERCORE_ACCEL_PCT, fmtS(d.SUPERCORE_ACCEL_PCT, "%"), "SUPERCORE_ACCEL_PCT", true, "%") +
-          renderSigRow("Energy Supply Wedge", d.ENERGY_WEDGE_PCT, fmtS(d.ENERGY_WEDGE_PCT, "%"), "ENERGY_WEDGE_PCT", true, "%");
+          renderSigRow("US Wage Growth (Year-over-Year)", d.WAGE_YOY_PCT, d.WAGE_YOY_PCT !== null ? d.WAGE_YOY_PCT + "%" : "—", "WAGE_YOY_PCT", true, "%") +
+          renderSigRow("Producer Cost Squeeze (Producer vs. Consumer)", d.PPI_SQUEEZE_PCT, fmtS(d.PPI_SQUEEZE_PCT, "%"), "PPI_SQUEEZE_PCT", true, "%") +
+          renderSigRow("Core Services Inflation Momentum (ex-Housing)", d.SUPERCORE_ACCEL_PCT, fmtS(d.SUPERCORE_ACCEL_PCT, "%"), "SUPERCORE_ACCEL_PCT", true, "%") +
+          renderSigRow("Headline vs. Core Inflation Gap (Energy)", d.ENERGY_WEDGE_PCT, fmtS(d.ENERGY_WEDGE_PCT, "%"), "ENERGY_WEDGE_PCT", true, "%");
       }
 
       const vEl = document.getElementById("volCorrPills");
+      const im = data.intl_macro || {};
       if (vEl) {
         vEl.style.display = "block";
         vEl.innerHTML =
-          `<div class="sig-group-hdr">Active Downside Semi-Volatility &amp; Path Quality (${wLbl} Context)</div>` +
-          renderSigRow("SPY DnVol 63d (Anchor)", vc.spy_dn_vol_63d_pct, (vc.spy_dn_vol_63d_pct ?? vc.spy_vol_63d_pct) + "%", "SPY_DNVOL_63", true, "%") +
-          renderSigRow("SPY DnVol 21d (Fast)", vc.spy_vol_21d_pct, vc.spy_vol_21d_pct + "%", "SPY_DNVOL_21", true, "%") +
-          renderSigRow("DnVol Spike Ratio (21/126)", vc.vol_ratio_21_126, vc.vol_ratio_21_126 + "x", "VOL_RATIO", true, "x") +
-          renderSigRow("ER 63d (Complacency Cap)", vc.er_63d, vc.er_63d ?? "—", "ER_63D", true, "") +
-          renderSigRow("Rate Shock Score", vc.rate_shock_score, vc.rate_shock_score ?? "—", "RATE_SHOCK", true, "") +
-          renderSigRow("Final Risk Budget Scalar", vc.risk_budget_scalar, vc.risk_budget_scalar + "x", "RISK_SCALAR", false, "x");
+          `<div class="sig-group-hdr">Active Downside Volatility &amp; Trend Quality (${wLbl} Context)</div>` +
+          renderSigRow("US Equity Downside Volatility (3-Month Anchor)", vc.spy_dn_vol_63d_pct, (vc.spy_dn_vol_63d_pct ?? vc.spy_vol_63d_pct) + "%", "SPY_DNVOL_63", true, "%") +
+          renderSigRow("US Equity Downside Volatility (1-Month Fast)", vc.spy_vol_21d_pct, vc.spy_vol_21d_pct + "%", "SPY_DNVOL_21", true, "%") +
+          renderSigRow("Volatility Spike Ratio (1-Month vs. 6-Month)", vc.vol_ratio_21_126, vc.vol_ratio_21_126 + "x", "VOL_RATIO", true, "x") +
+          renderSigRow("Trend Smoothness / Complacency Cap (3-Month)", vc.er_63d, vc.er_63d ?? "—", "ER_63D", true, "") +
+          renderSigRow("Bond Rate-Shock Stress Score", vc.rate_shock_score, vc.rate_shock_score ?? "—", "RATE_SHOCK", true, "") +
+          renderSigRow("Overall Equity Risk Multiplier", vc.risk_budget_scalar, vc.risk_budget_scalar + "x", "RISK_SCALAR", false, "x") +
+          `<div class="sig-group-hdr">D. Canada Domestic Macro (Bank of Canada · Active on Canada)</div>` +
+          renderSigRow("Canada Financial Conditions Stress", im.CA_FCI, fmtS(im.CA_FCI), "CA_FCI", true, "") +
+          renderSigRow("Canada 10-Year Bond Yield Change (3-Month)", im.BOC_10Y_63D, fmtS(im.BOC_10Y_63D, "%"), "BOC_10Y_63D", true, "%") +
+          renderSigRow("Canada Yield Curve Slope (10Y minus 2Y)", im.BOC_CURVE, fmtS(im.BOC_CURVE, "%"), "BOC_CURVE", false, "%") +
+          renderSigRow("Canada Core Inflation (CPI-Trim)", im.BOC_CPI_TRIM, im.BOC_CPI_TRIM !== null && im.BOC_CPI_TRIM !== undefined ? im.BOC_CPI_TRIM + "%" : "—", "BOC_CPI_TRIM", true, "%") +
+          renderSigRow("Canada Unemployment Rate", im.STATCAN_UNRATE, im.STATCAN_UNRATE !== null && im.STATCAN_UNRATE !== undefined ? im.STATCAN_UNRATE + "%" : "—", "STATCAN_UNRATE", true, "%") +
+          renderSigRow("US Dollar vs. Canadian Dollar (3-Month)", im.USDCAD_63D, fmtS(im.USDCAD_63D, "%"), "USDCAD_63D", true, "%") +
+          `<div class="sig-group-hdr">E. Australia Domestic Macro (Reserve Bank · Active on Australia)</div>` +
+          renderSigRow("Australia Financial Conditions Stress", im.AU_FCI, fmtS(im.AU_FCI), "AU_FCI", true, "") +
+          renderSigRow("Australia ASX 200 Implied Volatility", im.AXVI, im.AXVI ?? "—", "AXVI", true, "") +
+          renderSigRow("Australia 10-Year Bond Yield Change (6-Month)", im.RBA_10Y_6M, fmtS(im.RBA_10Y_6M, "%"), "RBA_10Y_6M", true, "%") +
+          renderSigRow("Australia Yield Curve Slope (10Y minus 3M)", im.RBA_CURVE, fmtS(im.RBA_CURVE, "%"), "RBA_CURVE", false, "%") +
+          renderSigRow("Australia Unemployment Rate", im.ABS_UNRATE, im.ABS_UNRATE !== null && im.ABS_UNRATE !== undefined ? im.ABS_UNRATE + "%" : "—", "ABS_UNRATE", true, "%") +
+          renderSigRow("Australian Dollar vs. US Dollar (3-Month)", im.AUDUSD_63D, fmtS(im.AUDUSD_63D, "%"), "AUDUSD_63D", false, "%");
       }
 
-      // Highlighted Read-Only Additional Context Panel (0% Weight in Model)
-      const ctxGrid = document.getElementById("additionalContextGrid");
-      if (ctxGrid) {
-        const usCls = vc.upside_stretch_status === "STRETCHED BULL" ? "amber" : "blue";
-        const rwCls = vc.rollover_status === "BUYABLE BULL DIP" ? "green" : vc.rollover_status === "BREAKDOWN RISK" ? "red" : vc.rollover_status === "MIXED / WATCH DIP" ? "amber" : "blue";
-        const dipScoreStr = vc.dip_quality_score !== undefined ? `${vc.dip_quality_score >= 0 ? "+" : ""}${vc.dip_quality_score.toFixed(2)}` : "—";
+      // Consolidated Per-Asset-Class / Style / Sector Context Table (0% Weight in Model)
+      window._ctxGroup = window._ctxGroup || "core";
+      window.setCtxGroup = function(grp) {
+        window._ctxGroup = grp;
+        ["core", "style_us", "style_ca", "style_au", "style_intl", "sector_us", "sector_ca", "sector_au"].forEach(k => {
+          const b = document.getElementById("ctxGrp-" + k);
+          if (!b) return;
+          const on = k === grp;
+          b.style.background = on ? "rgba(167,139,250,0.22)" : "rgba(15,23,42,0.75)";
+          b.style.color = on ? "#e9d5ff" : "#94a3b8";
+          b.style.borderColor = on ? "#a78bfa" : "rgba(148,163,184,0.25)";
+          b.style.fontWeight = on ? "700" : "500";
+        });
+        if (window._lastDashData) renderLevel2Signals(window._lastDashData, window._sigWindow || "all");
+      };
+
+      const allAcRows = vc.asset_class_diagnostics || [];
+      const activeGrp = window._ctxGroup || "core";
+      const acRows = allAcRows.filter(r => (r.group || "core") === activeGrp);
+      const acWrap = document.getElementById("assetClassContextWrap");
+      const woBanner = document.getElementById("washoutWatchBanner");
+      if (woBanner) {
         const scCtx = sctx["SECTOR_CORR_21"] || { pct: 50, med: null, p10: null, p90: null };
         const scPct = scCtx.pct ?? 50;
-        const scDotCol = scPct >= 85 ? "#22c55e" : scPct >= 70 ? "#f59e0b" : "#38bdf8";
-        const scTag = scPct >= 85 ? "WASHOUT / EXHAUSTION" : scPct >= 70 ? "RISING COUPLING" : "NORMAL DISPERSION";
-        const scTagCls = scPct >= 85 ? "green" : scPct >= 70 ? "amber" : "blue";
-        const scRowHtml = `
-          <div class="sig-row">
-            <div class="sig-row-top">
-              <span class="sig-name">21d Cross-Sector Corr (Higher = Deeper Washout)</span>
-              <span class="sig-val-wrap">
-                <span class="sig-val">${vc.sector_corr_21d ?? "—"}</span>
-              </span>
+        const scVal = vc.sector_corr_21d;
+        const scCol = scPct >= 85 ? "#22c55e" : scPct >= 70 ? "#38bdf8" : "#94a3b8";
+        const woLbl = vc.capitulation_status || (scPct >= 95 ? "EXTREME WASHOUT" : scPct >= 85 ? "WASHOUT WATCH" : "NORMAL DISPERSION");
+        woBanner.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;background:rgba(15,23,42,0.82);border:1px solid rgba(56,189,248,0.28);border-radius:9px;padding:9px 12px;">
+            <div style="min-width:210px;">
+              <div style="font-size:0.74rem;font-weight:700;color:#e2e8f0;">Selling Exhaustion / Washout Watch <span style="color:#94a3b8;font-weight:500;">(US 11-Sector 21-Day Correlation)</span></div>
+              <div style="font-size:0.67rem;color:var(--muted);">Forced liquidation nears exhaustion when sector correlation spikes ≥ 85th–95th percentile</div>
             </div>
-            <div class="sig-gauge-wrap">
-              <div class="sig-track" style="background:linear-gradient(90deg, rgba(56,189,248,0.28) 0%, rgba(245,158,11,0.38) 72%, rgba(34,197,94,0.68) 100%);" title="${wLbl} Range (P10: ${scCtx.p10 ?? "—"} · Med: ${scCtx.med ?? "—"} · P90: ${scCtx.p90 ?? "—"})">
-                <div class="sig-med"></div>
-                <div class="sig-dot" style="left:${scPct}%;background:${scDotCol}"></div>
+            <div style="flex:1;min-width:220px;max-width:440px;">
+              <div class="sig-gauge-wrap" style="margin-top:0;">
+                <div class="sig-track" title="${wLbl} Range (P10: ${scCtx.p10 ?? "—"} · Med: ${scCtx.med ?? "—"} · P90: ${scCtx.p90 ?? "—"})">
+                  <div class="sig-med"></div>
+                  <div class="sig-dot" style="left:${scPct}%;background:${scCol}"></div>
+                </div>
+                <span class="sig-ctx"><b>${scVal !== null && scVal !== undefined ? Number(scVal).toFixed(2) : "—"}</b> (${scPct}th pct · ${wLbl})</span>
               </div>
-              <span class="sig-ctx"><b>${scPct}th pct</b> · ${wLbl} Med ${scCtx.med ?? "—"}</span>
-            </div>
-          </div>`;
-
-        ctxGrid.innerHTML = `
-          <div style="background:rgba(15,23,42,0.75);border:1px solid rgba(167,139,250,0.28);border-radius:10px;padding:11px 12px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
-              <span style="font-size:0.78rem;font-weight:700;color:#e2e8f0;">1. Dip Quality (Buy-Dip vs. Breakdown)</span>
-              <span class="badge ${rwCls}" style="padding:2px 7px;font-size:0.66rem;">${vc.rollover_status || "NONE"}</span>
-            </div>
-            <div style="font-size:1.15rem;font-weight:700;margin-bottom:5px;color:${rwCls === "green" ? "#4ade80" : rwCls === "red" ? "#fb7185" : rwCls === "amber" ? "#fbbf24" : "#38bdf8"};">
-              ${dipScoreStr} <span style="font-size:0.72rem;font-weight:500;color:var(--muted);">/ [-1.00 to +1.00] · Intensity ${vc.dip_intensity ?? "—"}</span>
-            </div>
-            <div style="font-size:0.71rem;color:var(--muted);line-height:1.45;">
-              <b>Empirical Finding (Substudy 07):</b> Pullbacks in Healthy Macro (<code>≥ +0.20</code>) returned <b>+6.82%</b> over 63d (85.9% WR, <code>q=0.041</code>). Stressed Breakdowns (<code>≤ -0.20</code>) carry <b>25% further crash risk</b>.
-            </div>
-          </div>
-
-          <div style="background:rgba(15,23,42,0.75);border:1px solid rgba(167,139,250,0.28);border-radius:10px;padding:11px 12px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
-              <span style="font-size:0.78rem;font-weight:700;color:#e2e8f0;">2. Selling Exhaustion / Capitulation</span>
-              <span class="badge ${scTagCls}" style="padding:2px 7px;font-size:0.66rem;">${scTag}</span>
-            </div>
-            ${scRowHtml}
-            <div style="font-size:0.71rem;color:var(--muted);line-height:1.45;margin-top:4px;">
-              <b>Empirical Finding (Substudy 09):</b> Smooth continuous washout signal (<code>t=+3.23, q=0.039</code>; 2020–26 <code>t=+3.07</code>). Higher percentile (<b>85th–95th+</b>, 25Y P90=<code>0.77</code>) marks deeper forced-liquidation exhaustion (<b>+8.75%</b> 126d, 80% WR).
-            </div>
-          </div>
-
-          <div style="background:rgba(15,23,42,0.75);border:1px solid rgba(167,139,250,0.28);border-radius:10px;padding:11px 12px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
-              <span style="font-size:0.78rem;font-weight:700;color:#e2e8f0;">3. Upside Stretch (P/MA200 ÷ DnVol)</span>
-              <span class="badge ${usCls}" style="padding:2px 7px;font-size:0.66rem;">${vc.upside_stretch_status || "NORMAL"}</span>
-            </div>
-            <div style="font-size:1.15rem;font-weight:700;margin-bottom:5px;color:${usCls === "amber" ? "#fbbf24" : "#38bdf8"};">
-              ${vc.upside_stretch_vol !== null && vc.upside_stretch_vol !== undefined ? Number(vc.upside_stretch_vol).toFixed(2) : "—"} σ <span style="font-size:0.72rem;font-weight:500;color:var(--muted);">${vc.upside_stretch_vol > 0 ? "above MA200 (Threshold ≥ 0.75)" : "(SPY at or below MA200)"}</span>
-            </div>
-            <div style="font-size:0.71rem;color:var(--muted);line-height:1.45;">
-              <b>Empirical Finding (Substudy 07):</b> Collinear with active <code>ER 63d</code> (<code>r=0.70</code>); weakened in 2020–26 (<code>t=-0.01</code>; incremental <code>t=-0.27</code> above ER). Kept strictly as a visual late-bull awareness gauge.
             </div>
           </div>`;
       }
-
-      const acWrap = document.getElementById("assetClassContextWrap");
-      const acRows = vc.asset_class_diagnostics || [];
       if (acWrap && acRows.length) {
+        const isCoreTab = activeGrp === "core";
         const bodyRows = acRows.map(r => {
           const stCls = r.status === "BUYABLE BULL DIP" ? "green" : r.status === "BREAKDOWN RISK" ? "red" : r.status === "MIXED / WATCH DIP" ? "amber" : "blue";
           const dqCol = stCls === "green" ? "#4ade80" : stCls === "red" ? "#fb7185" : stCls === "amber" ? "#fbbf24" : "#38bdf8";
@@ -1409,22 +1611,38 @@
           const stcStr = stcVal !== null && stcVal !== undefined ? `${stcVal >= 0 ? "+" : ""}${Number(stcVal).toFixed(2)} σ` : "—";
           const ivC = (r.iv_key && sctx[r.iv_key]) ? sctx[r.iv_key] : { pct: 50, med: null, p10: null, p90: null };
           const ivPct = ivC.pct ?? 50;
-          const ivDotCol = ivPct >= 82 ? "#f43f5e" : ivPct >= 65 ? "#f59e0b" : ivPct <= 25 ? "#22c55e" : "#38bdf8";
-          const maStr = r.pct_vs_ma200 !== null && r.pct_vs_ma200 !== undefined ? `${r.pct_vs_ma200 >= 0 ? "+" : ""}${r.pct_vs_ma200}% vs MA200` : "";
-          const gvzNote = (r.id === "gold" && ivPct >= 75)
-            ? (stcVal >= 0.75 ? " · Blow-off Vol" : r.dip_intensity >= 0.20 ? " · Liquidation Vol" : " · Two-Sided Vol")
+          const ivDotCol = ivPct >= 75 ? "#f43f5e" : ivPct <= 25 ? "#22c55e" : "#38bdf8";
+          const maStr = r.pct_vs_ma200 !== null && r.pct_vs_ma200 !== undefined ? `${r.pct_vs_ma200 >= 0 ? "+" : ""}${r.pct_vs_ma200}% vs 200-Day Avg` : "";
+          const extraNote = (r.id === "gold" && ivPct >= 75)
+            ? (stcVal >= 0.75 ? " · Blow-off" : r.dip_intensity >= 0.20 ? " · Liquidation" : "")
             : "";
-          return `
-            <tr>
-              <td>
-                <div style="font-weight:700;color:#e2e8f0;">${r.label} <span style="color:#a78bfa;font-weight:600;">(${r.ticker})</span></div>
-                <div style="font-size:0.68rem;color:var(--muted);">${maStr} · 63d DD ${r.dd_63d_pct}%</div>
-              </td>
-              <td>
-                <span class="badge ${stCls}" style="padding:2px 7px;font-size:0.65rem;">${r.status}</span>
-                <div style="font-size:0.72rem;margin-top:3px;color:${dqCol};font-weight:700;">${dqStr} <span style="color:var(--muted);font-weight:500;">(Int ${r.dip_intensity})</span></div>
-              </td>
-              <td style="min-width:170px;">
+          const isUsEq = r.id === "equities" || (r.group || "").endsWith("_us");
+          const scCtxRow = sctx["SECTOR_CORR_21"] || { pct: 50 };
+          const scPctRow = scCtxRow.pct ?? 50;
+          let woLabel = "NORMAL";
+          let woCls = "blue";
+          let woSub = "";
+          if (isUsEq) {
+            woLabel = scPctRow >= 85 ? "CAPITULATION" : scPctRow >= 75 ? "STRESS" : "NORMAL";
+            woCls = scPctRow >= 85 ? "green" : scPctRow >= 75 ? "amber" : "blue";
+            woSub = `11-Sec Corr ${vc.sector_corr_21d ?? "—"} (${scPctRow}th)`;
+          } else if (ivPct >= 85 && (r.pct_vs_ma200 ?? 0) < 0 && (r.dip_intensity ?? 0) >= 0.30) {
+            woLabel = "CAPITULATION";
+            woCls = "green";
+            woSub = `IV ${ivPct}th · Below MA200`;
+          } else if (ivPct >= 80 && (stcVal ?? 0) >= 0.75) {
+            woLabel = "BLOW-OFF";
+            woCls = "red";
+            woSub = `IV ${ivPct}th · Stretched`;
+          } else if (ivPct >= 75 && (r.pct_vs_ma200 ?? 0) < 0) {
+            woLabel = "STRESS";
+            woCls = "amber";
+            woSub = `IV ${ivPct}th · Below MA200`;
+          } else {
+            woSub = `IV ${ivPct}th · Normal`;
+          }
+          const volCols = isCoreTab ? `
+              <td style="min-width:190px;">
                 <div style="display:flex;justify-content:space-between;font-size:0.72rem;margin-bottom:3px;">
                   <span style="color:#cbd5e1;font-weight:600;">${r.iv_label}</span>
                   <span style="font-weight:700;color:#f8fafc;">${r.iv_value ?? "—"}</span>
@@ -1434,77 +1652,189 @@
                     <div class="sig-med"></div>
                     <div class="sig-dot" style="left:${ivPct}%;background:${ivDotCol}"></div>
                   </div>
-                  <span class="sig-ctx"><b>${ivPct}th</b> · Med ${ivC.med ?? "—"}${gvzNote}</span>
+                  <span class="sig-ctx"><b>${ivPct}th</b> · Median ${ivC.med ?? "—"}${extraNote}</span>
                 </div>
               </td>
+              <td class="num" style="min-width:135px;">
+                ${r.vrp_pts !== null && r.vrp_pts !== undefined ? `
+                  <div style="font-weight:700;color:${r.vrp_pts >= 150 ? "#4ade80" : r.vrp_pts >= 0 ? "#38bdf8" : "#fb7185"};">${r.vrp_pts >= 0 ? "+" : ""}${Math.round(Number(r.vrp_pts))}</div>
+                  <div style="font-size:0.65rem;color:var(--muted);">${r.vrp_status} · RV ${r.rv_21d_pct ?? "—"}%</div>
+                ` : `
+                  <div style="font-weight:600;color:#94a3b8;">RV ${r.rv_21d_pct ?? "—"}%</div>
+                  <div style="font-size:0.65rem;color:var(--muted);">${r.vrp_status || "—"}</div>
+                `}
+              </td>` : `
+              <td class="num" style="min-width:120px;">
+                <div style="font-weight:700;color:#e2e8f0;">${r.rv_21d_pct ?? "—"}%</div>
+                <div style="font-size:0.65rem;color:var(--muted);">63d DnVol ${r.dn_vol_63d_pct ?? "—"}%</div>
+              </td>`;
+          const kScore = r.kernel_score;
+          const kCol = kScore >= 0.20 ? "#4ade80" : kScore <= -0.20 ? "#fb7185" : "#38bdf8";
+          const kExp = r.kernel_exp_ann_pct;
+          const kNeff = r.kernel_neff;
+          const kSub = (kExp !== null && kExp !== undefined)
+            ? `${kExp >= 0 ? "+" : ""}${Number(kExp).toFixed(1)}% ann · N=${kNeff ?? "—"}`
+            : "—";
+          return `
+            <tr>
+              <td>
+                <div style="font-weight:700;color:#e2e8f0;">${r.label} <span style="color:#a78bfa;font-weight:600;">(${r.ticker})</span></div>
+                <div style="font-size:0.68rem;color:var(--muted);">${maStr} · 3-Month Drawdown ${r.dd_63d_pct}%</div>
+              </td>
+              <td>
+                <span class="badge ${stCls}" style="padding:2px 7px;font-size:0.65rem;">${r.status}</span>
+                <div style="font-size:0.72rem;margin-top:3px;color:${dqCol};font-weight:700;">${dqStr} <span style="color:var(--muted);font-weight:500;">(Dip Depth ${r.dip_intensity})</span></div>
+              </td>
+              <td class="num">
+                <div style="font-weight:700;color:${kCol};">${kScore !== null && kScore !== undefined ? `${kScore >= 0 ? "+" : ""}${Number(kScore).toFixed(2)}` : "—"}</div>
+                <div style="font-size:0.65rem;color:var(--muted);white-space:nowrap;">${kSub}</div>
+              </td>
+              ${volCols}
               <td class="num">
                 <div style="font-weight:700;color:${stcCol};">${stcStr}</div>
                 <div style="font-size:0.66rem;color:var(--muted);">${r.upside_stretch_status}</div>
               </td>
-              <td style="font-size:0.69rem;color:var(--muted);max-width:210px;">${r.driver_note}</td>
+              <td>
+                <span class="badge ${woCls}" style="padding:2px 7px;font-size:0.64rem;white-space:nowrap;">${woLabel}</span>
+                <div style="font-size:0.65rem;color:var(--muted);margin-top:3px;white-space:nowrap;">${woSub}</div>
+              </td>
             </tr>`;
         }).join("");
         acWrap.innerHTML = `
-          <div style="background:rgba(15,23,42,0.78);border:1px solid rgba(167,139,250,0.28);border-radius:10px;padding:11px 12px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
-              <span style="font-size:0.80rem;font-weight:700;color:#e2e8f0;">4. Per-Asset-Class Breakdown Quality &amp; Implied-Vol Context (${wLbl} Window)</span>
-              <span style="font-size:0.69rem;color:var(--muted);">Asset-specific macro drivers + live CBOE/ICE Implied Vol (<code>^VIX</code> · <code>^GVZ</code> · <code>^OVX</code> · <code>^MOVE</code>)</span>
-            </div>
-            <div style="overflow-x:auto;">
-              <table style="margin:0;">
-                <thead>
-                  <tr>
-                    <th>Asset Class</th>
-                    <th>Breakdown / Dip Quality</th>
-                    <th>Implied Vol (${wLbl} %ile)</th>
-                    <th class="num">MA200 Stretch (±σ)</th>
-                    <th>Macro Drivers</th>
-                  </tr>
-                </thead>
-                <tbody>${bodyRows}</tbody>
-              </table>
-            </div>
+          <div style="overflow-x:auto;">
+            <table style="margin:0;">
+              <thead>
+                <tr>
+                  <th>${isCoreTab ? "Asset Class" : "ETF"}</th>
+                  <th>Breakdown / Dip Quality</th>
+                  <th class="num">4D Macro Kernel (63d)</th>
+                  ${isCoreTab
+                    ? `<th>Implied Volatility (${wLbl} Percentile)</th><th class="num">Variance Risk Premium (IV² − RV²)</th>`
+                    : `<th class="num">21-Day Realized Vol</th>`}
+                  <th class="num">Distance vs. 200-Day Avg (±σ)</th>
+                  <th>Capitulation / Washout</th>
+                </tr>
+              </thead>
+              <tbody>${bodyRows}</tbody>
+            </table>
           </div>`;
       }
     }
 
+    window._styleRegion = "us";
+    window._sectorRegion = "us";
+    const _REG_LABELS = { us: "US", ca: "Canada (TSX)", au: "Australia (ASX)", intl: "Intl (EFA)" };
+
+    window.setStyleRegion = function(regKey) {
+      window._styleRegion = regKey;
+      ["us", "ca", "au", "intl"].forEach(k => {
+        const b = document.getElementById("styReg-" + k);
+        if (!b) return;
+        const on = k === regKey;
+        b.style.background = on ? "rgba(56,189,248,0.22)" : "rgba(15,23,42,0.75)";
+        b.style.color = on ? "#e0f2fe" : "#94a3b8";
+        b.style.borderColor = on ? "#38bdf8" : "rgba(148,163,184,0.25)";
+        b.style.fontWeight = on ? "700" : "500";
+      });
+      if (window._stage2History && window._stage2History.length) {
+        renderSingleStage2Chart(window._stage2History, "style", "s2SvgStyle", "s2WrapStyle", "s2TipStyle", "s2LegStyle", regKey);
+      }
+      if (window._lastDashData) renderAllEquitySleeves(window._lastDashData);
+    };
+
+    window.setSectorRegion = function(regKey) {
+      window._sectorRegion = regKey;
+      ["us", "ca", "au"].forEach(k => {
+        const b = document.getElementById("secReg-" + k);
+        if (!b) return;
+        const on = k === regKey;
+        b.style.background = on ? "rgba(56,189,248,0.22)" : "rgba(15,23,42,0.75)";
+        b.style.color = on ? "#e0f2fe" : "#94a3b8";
+        b.style.borderColor = on ? "#38bdf8" : "rgba(148,163,184,0.25)";
+        b.style.fontWeight = on ? "700" : "500";
+      });
+      if (window._stage2History && window._stage2History.length) {
+        renderSingleStage2Chart(window._stage2History, "sector", "s2SvgSector", "s2WrapSector", "s2TipSector", "s2LegSector", regKey);
+      }
+      if (window._lastDashData) renderAllEquitySleeves(window._lastDashData);
+    };
+
     function renderStage2HistoryChart(rows) {
       if (!rows || !rows.length) return;
       renderSingleStage2Chart(rows, "region", "s2SvgRegion", "s2WrapRegion", "s2TipRegion", "s2LegRegion");
-      renderSingleStage2Chart(rows, "style",  "s2SvgStyle",  "s2WrapStyle",  "s2TipStyle",  "s2LegStyle");
-      renderSingleStage2Chart(rows, "sector", "s2SvgSector", "s2WrapSector", "s2TipSector", "s2LegSector");
+      renderSingleStage2Chart(rows, "style",  "s2SvgStyle",  "s2WrapStyle",  "s2TipStyle",  "s2LegStyle",  window._styleRegion  || "us");
+      renderSingleStage2Chart(rows, "sector", "s2SvgSector", "s2WrapSector", "s2TipSector", "s2LegSector", window._sectorRegion || "us");
     }
 
-    function renderSingleStage2Chart(rows, mode, svgId, wrapId, tipId, legId) {
+    function renderSingleStage2Chart(rows, mode, svgId, wrapId, tipId, legId, regionFilter = "us") {
       const svg = document.getElementById(svgId);
       const wrap = document.getElementById(wrapId);
       const tip = document.getElementById(tipId);
       const leg = document.getElementById(legId);
       if (!rows || !rows.length || !svg || !wrap) return;
 
+      const STYLE_GROUPS = {
+        us:   ["USMV", "QUAL", "MTUM", "VLUE", "VYM", "VIG", "RSP", "VUG", "QQQ", "IWM"],
+        ca:   ["XMV.TO", "XDV.TO", "CDZ.TO", "XCV.TO", "XCG.TO", "XCS.TO"],
+        au:   ["SYI.AX", "VHY.AX", "MVW.AX", "QOZ.AX", "VSO.AX"],
+        intl: ["EFAV", "EFV", "EFG", "IDV", "SCZ"],
+      };
+      const SECTOR_GROUPS = {
+        us: ["XLP", "XLV", "XLU", "XLRE", "XLE", "XLB", "XLI", "XLF", "XLY", "XLK", "XLC"],
+        ca: ["XST.TO", "XUT.TO", "XRE.TO", "XEG.TO", "XMA.TO", "XGD.TO", "XFN.TO", "XIT.TO"],
+        au: ["SLF.AX", "QFN.AX", "QRE.AX", "ATEC.AX"],
+      };
+
+      const styleKeys = mode === "style" ? [...(STYLE_GROUPS[regionFilter] || STYLE_GROUPS.us), "CASH"] : [];
+      const sectorKeys = mode === "sector" ? [...(SECTOR_GROUPS[regionFilter] || SECTOR_GROUPS.us), "CASH"] : [];
+
       const CFG = {
         region: {
-          keys: ["SPY", "EFA", "EEM"],
-          colors: { SPY: "#38bdf8", EFA: "#818cf8", EEM: "#f59e0b" }
+          keys: ["SPY", "EFA", "EEM", "EWC", "EWA", "CASH"],
+          colors: { SPY: "#38bdf8", EFA: "#818cf8", EEM: "#f59e0b", EWC: "#fb7185", EWA: "#10b981", CASH: "#64748b" }
         },
         style: {
-          keys: ["USMV", "QUAL", "MTUM", "VLUE", "QQQ", "IWM", "CASH"],
-          colors: { USMV: "#10b981", QUAL: "#38bdf8", MTUM: "#a78bfa", VLUE: "#f59e0b", QQQ: "#ec4899", IWM: "#06b6d4", CASH: "#64748b" }
+          keys: styleKeys,
+          colors: {
+            USMV: "#10b981", QUAL: "#38bdf8", MTUM: "#a78bfa", VLUE: "#f59e0b", VYM: "#22c55e", VIG: "#14b8a6", RSP: "#fb923c", VUG: "#f43f5e", QQQ: "#ec4899", IWM: "#06b6d4",
+            "XMV.TO": "#10b981", "XDV.TO": "#22c55e", "CDZ.TO": "#14b8a6", "XCV.TO": "#f59e0b", "XCG.TO": "#f43f5e", "XCS.TO": "#06b6d4",
+            "SYI.AX": "#22c55e", "VHY.AX": "#14b8a6", "MVW.AX": "#38bdf8", "QOZ.AX": "#f59e0b", "VSO.AX": "#a78bfa",
+            EFAV: "#34d399", EFV: "#fbbf24", EFG: "#fb7185", IDV: "#84cc16", SCZ: "#22d3ee",
+            CASH: "#64748b"
+          }
         },
         sector: {
-          keys: ["XLP", "XLV", "XLU", "XLRE", "XLE", "XLB", "XLI", "XLF", "XLY", "XLK", "XLC", "CASH"],
-          colors: { XLP: "#10b981", XLV: "#14b8a6", XLU: "#0ea5e9", XLRE: "#06b6d4", XLE: "#f59e0b", XLB: "#d97706", XLI: "#eab308", XLF: "#8b5cf6", XLY: "#ec4899", XLK: "#3b82f6", XLC: "#f43f5e", CASH: "#64748b" }
+          keys: sectorKeys,
+          colors: {
+            XLP: "#10b981", XLV: "#14b8a6", XLU: "#0ea5e9", XLRE: "#06b6d4", XLE: "#f59e0b", XLB: "#d97706", XLI: "#eab308", XLF: "#8b5cf6", XLY: "#ec4899", XLK: "#3b82f6", XLC: "#f43f5e",
+            "XST.TO": "#10b981", "XUT.TO": "#0ea5e9", "XRE.TO": "#06b6d4", "XEG.TO": "#f59e0b", "XMA.TO": "#d97706", "XGD.TO": "#eab308", "XFN.TO": "#8b5cf6", "XIT.TO": "#3b82f6",
+            "SLF.AX": "#06b6d4", "QFN.AX": "#8b5cf6", "QRE.AX": "#f59e0b", "ATEC.AX": "#3b82f6",
+            CASH: "#64748b"
+          }
         }
       }[mode];
 
+      // Read each region's independent pre-ranked series directly
+      const plotRows = rows.map(r => {
+        if (mode === "style") {
+          return (r.style_by_region && r.style_by_region[regionFilter]) || r.style || { CASH: 100.0 };
+        }
+        if (mode === "sector") {
+          return (r.sector_by_region && r.sector_by_region[regionFilter]) || r.sector || { CASH: 100.0 };
+        }
+        return r.region || { CASH: 100.0 };
+      });
+
       if (leg) {
-        leg.innerHTML = CFG.keys.map(k =>
-          `<span><i class="swatch" style="background:${CFG.colors[k]};height:7px;width:7px;"></i>${k}</span>`
-        ).join("");
+        const nm = window._symbolNameMap || {};
+        leg.innerHTML = CFG.keys.map(k => {
+          const full = nm[k] ? `${k} — ${nm[k]}` : k;
+          return `<span title="${full}" style="cursor:help;"><i class="swatch" style="background:${CFG.colors[k]};height:7px;width:7px;"></i>${k}</span>`;
+        }).join("");
       }
 
       const W = wrap.clientWidth || 420;
-      const H = 165;
+      const H = wrap.clientHeight || 180;
       const pad = { l: 32, r: 8, t: 8, b: 22 };
       const cw = W - pad.l - pad.r;
       const ch = H - pad.t - pad.b;
@@ -1523,7 +1853,7 @@
       CFG.keys.forEach(k => {
         const top = [], bot = [];
         for (let i = 0; i < n; i++) {
-          const v = (rows[i][mode] && rows[i][mode][k]) || 0;
+          const v = (plotRows[i] && plotRows[i][k]) || 0;
           const y0 = cum[i];
           const y1 = Math.min(100, y0 + v);
           cum[i] = y1;
@@ -1561,7 +1891,7 @@
         cross.setAttribute("x2", x);
         cross.setAttribute("visibility", "visible");
 
-        const entries = Object.entries(row[mode] || {}).sort((a, b) => b[1] - a[1]).slice(0, 6);
+        const entries = Object.entries(plotRows[idx] || {}).sort((a, b) => b[1] - a[1]).slice(0, 6);
         tip.style.display = "block";
         tip.style.left = (x > W * 0.58 ? Math.max(6, x - 155) : (x + 10)) + "px";
         tip.style.top = "8px";
@@ -1577,11 +1907,38 @@
     }
 
     function renderAllEquitySleeves(data) {
+      window._lastDashData = data;
       const nameMap = {};
-      [...(data.regional_tilts || []), ...(data.factor_tilts || []), ...(data.sector_tilts || [])].forEach(it => {
+      [...(data.allocations || []), ...(data.regional_tilts || []), ...(data.factor_tilts || []), ...(data.sector_tilts || [])].forEach(it => {
         nameMap[it.ticker] = it.name || it.ticker;
       });
       nameMap["CASH"] = "Defensive Cash (SHY — None beat cash hurdle)";
+      window._symbolNameMap = nameMap;
+
+      const symGrid = document.getElementById("symLegendGrid");
+      if (symGrid) {
+        const mkTbl = (title, items) => `
+          <div>
+            <div style="font-weight:700;color:#93c5fd;text-transform:uppercase;font-size:0.68rem;letter-spacing:0.05em;margin-bottom:5px;">${title}</div>
+            <table style="margin:0;font-size:0.71rem;">
+              <tbody>${items.map(it => `<tr><td style="padding:3px 6px;white-space:nowrap;"><span class="ticker">${it.ticker}</span></td><td style="padding:3px 6px;color:#cbd5e1;">${it.name || it.ticker}</td></tr>`).join("")}</tbody>
+            </table>
+          </div>`;
+        const coreItems = [
+          ...(data.regional_tilts || []),
+          { ticker: "IEF", name: "US Intermediate Treasuries (7-10Y)" },
+          { ticker: "TLT", name: "US Long Treasuries (20Y+)" },
+          { ticker: "LQD", name: "US Investment Grade Corporate Credit" },
+          { ticker: "HYG", name: "US High Yield Corporate Credit" },
+          { ticker: "GLD", name: "Gold" },
+          { ticker: "DBC", name: "Broad Commodities" },
+          { ticker: "SHY", name: "Short-Term Treasuries / Cash (1-3Y)" },
+        ];
+        symGrid.innerHTML =
+          mkTbl("Regions & Core Assets", coreItems) +
+          mkTbl("Style / Factor ETFs", data.factor_tilts || []) +
+          mkTbl("Sector ETFs (US · TSX · ASX)", data.sector_tilts || []);
+      }
 
       const latestS2 = (data.stage2_history && data.stage2_history.length)
         ? data.stage2_history[data.stage2_history.length - 1]
@@ -1605,9 +1962,15 @@
       };
 
       if (latestS2) {
+        const stReg = window._styleRegion || "us";
+        const scReg = window._sectorRegion || "us";
+        const stHead = document.getElementById("eqStyleHead");
+        const scHead = document.getElementById("eqSectorHead");
+        if (stHead) stHead.textContent = `By Style / Factor · ${_REG_LABELS[stReg] || stReg.toUpperCase()} (100%)`;
+        if (scHead) scHead.textContent = `By Sector · ${_REG_LABELS[scReg] || scReg.toUpperCase()} (100%)`;
         renderRecOnly("eqRegionBody", latestS2.region);
-        renderRecOnly("eqStyleBody", latestS2.style);
-        renderRecOnly("eqSectorBody", latestS2.sector);
+        renderRecOnly("eqStyleBody", (latestS2.style_by_region && latestS2.style_by_region[stReg]) || latestS2.style);
+        renderRecOnly("eqSectorBody", (latestS2.sector_by_region && latestS2.sector_by_region[scReg]) || latestS2.sector);
       }
     }
 

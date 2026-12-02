@@ -26,27 +26,72 @@
       "MTUM": "US Momentum Style",
       "QUAL": "US Quality Style",
       "USMV": "US Minimum Volatility Style",
-      "QQQ": "US Large Cap Growth / Tech Style",
-      "IWM": "US Small Cap Style"
+      "QQQ": "US Large Cap Tech / Nasdaq Growth",
+      "IWM": "US Small Cap Style",
+      "VYM": "US High Dividend / Income Style",
+      "VIG": "US Dividend Growth / Quality Income",
+      "RSP": "US Equal-Weight Balanced Core",
+      "VUG": "US Broad Large-Cap Growth",
+      "EFV": "International Developed Value (EAFE)",
+      "EFG": "International Developed Growth (EAFE)",
+      "IDV": "International High Dividend / Income",
+      "EFAV": "International Minimum Volatility (EAFE)",
+      "SCZ": "International Small Cap (EAFE)",
+      "XDV.TO": "Canada Select Dividend (TSX)",
+      "CDZ.TO": "Canada Dividend Aristocrats (TSX)",
+      "XCV.TO": "Canada Fundamental Value (TSX)",
+      "XCG.TO": "Canada Fundamental Growth (TSX)",
+      "XCS.TO": "Canada Small Cap (TSX)",
+      "XMV.TO": "Canada Minimum Volatility (TSX)",
+      "SYI.AX": "Australia High Dividend Yield (ASX)",
+      "VHY.AX": "Australia High Yield Vanguard (ASX)",
+      "VSO.AX": "Australia Small Companies (ASX)",
+      "QOZ.AX": "Australia Fundamental Value RAFI (ASX)",
+      "MVW.AX": "Australia Equal Weight (ASX)"
     },
     "sectors": {
-      "XLK": "Technology Sector",
-      "XLF": "Financials Sector",
-      "XLV": "Health Care Sector",
-      "XLE": "Energy Sector",
-      "XLI": "Industrials Sector",
-      "XLY": "Consumer Discretionary Sector",
-      "XLP": "Consumer Staples Sector",
-      "XLU": "Utilities Sector",
-      "XLB": "Materials Sector",
-      "XLRE": "Real Estate Sector",
-      "XLC": "Communication Services Sector"
+      "XLK": "US Technology Sector",
+      "XLF": "US Financials Sector",
+      "XLV": "US Health Care Sector",
+      "XLE": "US Energy Sector",
+      "XLI": "US Industrials Sector",
+      "XLY": "US Consumer Discretionary Sector",
+      "XLP": "US Consumer Staples Sector",
+      "XLU": "US Utilities Sector",
+      "XLB": "US Materials Sector",
+      "XLRE": "US Real Estate Sector",
+      "XLC": "US Communication Services Sector",
+      "XFN.TO": "Canada Financials Sector (TSX)",
+      "XEG.TO": "Canada Energy Sector (TSX)",
+      "XIT.TO": "Canada Information Tech Sector (TSX)",
+      "XGD.TO": "Canada Gold Miners Sector (TSX)",
+      "XRE.TO": "Canada Capped REITs Sector (TSX)",
+      "XMA.TO": "Canada Materials Sector (TSX)",
+      "XUT.TO": "Canada Utilities Sector (TSX)",
+      "XST.TO": "Canada Consumer Staples Sector (TSX)",
+      "SLF.AX": "Australia A-REITs Sector (ASX)",
+      "QFN.AX": "Australia Financials Sector (ASX)",
+      "QRE.AX": "Australia Resources Sector (ASX)",
+      "ATEC.AX": "Australia Technology Sector (ASX)"
     },
     "regional_tilts": {
       "SPY": "United States",
       "EFA": "Developed International (ex-US)",
-      "EEM": "Emerging Markets"
+      "EEM": "Emerging Markets",
+      "EWC": "Canada (TSX / MSCI Canada)",
+      "EWA": "Australia (ASX / MSCI Australia)"
     }
+  },
+  "style_groups": {
+    "us": ["VLUE", "MTUM", "QUAL", "USMV", "QQQ", "IWM", "VYM", "VIG", "RSP", "VUG"],
+    "ca": ["XDV.TO", "CDZ.TO", "XCV.TO", "XCG.TO", "XCS.TO", "XMV.TO"],
+    "au": ["SYI.AX", "VHY.AX", "VSO.AX", "QOZ.AX", "MVW.AX"],
+    "intl": ["EFV", "EFG", "IDV", "EFAV", "SCZ"]
+  },
+  "sector_groups": {
+    "us": ["XLK", "XLF", "XLV", "XLE", "XLI", "XLY", "XLP", "XLU", "XLB", "XLRE", "XLC"],
+    "ca": ["XFN.TO", "XEG.TO", "XIT.TO", "XGD.TO", "XRE.TO", "XMA.TO", "XUT.TO", "XST.TO"],
+    "au": ["SLF.AX", "QFN.AX", "QRE.AX", "ATEC.AX"]
   },
   "macro_series": {
     "VIXCLS": {
@@ -71,6 +116,20 @@
       "name": "ICE BofA Treasury Implied Volatility Index (Yahoo Finance ^MOVE, 0d market close, diagnostic context)",
       "source": "YAHOO",
       "yahoo_ticker": "^MOVE",
+      "publication_lag_days": 0
+    },
+    "VIXI": {
+      "name": "S&P/TSX 60 VIX Index (Investing.com archive + Yahoo VIXI.TS append, diagnostic context)",
+      "source": "YAHOO",
+      "yahoo_ticker": "VIXI.TS",
+      "append_only": true,
+      "publication_lag_days": 0
+    },
+    "AXVI": {
+      "name": "S&P/ASX 200 VIX Index (Investing.com archive + Yahoo ^AXVI append, diagnostic context)",
+      "source": "YAHOO",
+      "yahoo_ticker": "^AXVI",
+      "append_only": true,
       "publication_lag_days": 0
     },
     "DTWEXBGS": {
@@ -112,6 +171,66 @@
       "name": "US Shelter CPI — Sticky Housing Component for Supercore Ex-Shelter (Monthly)",
       "source": "FRED",
       "publication_lag_days": 45
+    },
+    "BOC_10Y": {
+      "name": "Bank of Canada 10-Year GoC Benchmark Bond Yield (Daily)",
+      "source": "BOC",
+      "boc_code": "BD.CDN.10YR.DQ.YLD",
+      "publication_lag_days": 1
+    },
+    "BOC_2Y": {
+      "name": "Bank of Canada 2-Year GoC Benchmark Bond Yield (Daily)",
+      "source": "BOC",
+      "boc_code": "BD.CDN.2YR.DQ.YLD",
+      "publication_lag_days": 1
+    },
+    "BOC_CPI_TRIM": {
+      "name": "Statistics Canada / BoC CPI-Trim Core Inflation (Monthly)",
+      "source": "BOC",
+      "boc_code": "CPI_TRIM",
+      "publication_lag_days": 45
+    },
+    "STATCAN_UNRATE": {
+      "name": "Statistics Canada Labour Force Survey Unemployment Rate (Monthly)",
+      "source": "FRED",
+      "fred_id": "LRUNTTTTCAM156S",
+      "publication_lag_days": 38
+    },
+    "USDCAD": {
+      "name": "USD/CAD Daily Exchange Rate (Yahoo Finance CAD=X, 0d)",
+      "source": "YAHOO",
+      "yahoo_ticker": "CAD=X",
+      "publication_lag_days": 0
+    },
+    "RBA_10Y": {
+      "name": "RBA 10-Year Australian Government Bond Yield (Monthly)",
+      "source": "FRED",
+      "fred_id": "IRLTLT01AUM156N",
+      "publication_lag_days": 35
+    },
+    "RBA_3M": {
+      "name": "RBA 3-Month Interbank / Bank Bill Rate (Monthly)",
+      "source": "FRED",
+      "fred_id": "IR3TIB01AUM156N",
+      "publication_lag_days": 35
+    },
+    "ABS_UNRATE": {
+      "name": "ABS Australia Unemployment Rate (Monthly)",
+      "source": "FRED",
+      "fred_id": "LRUNTTTTAUM156S",
+      "publication_lag_days": 38
+    },
+    "ABS_CPI": {
+      "name": "ABS Australia Consumer Price Index (Quarterly)",
+      "source": "FRED",
+      "fred_id": "AUSCPIALLQINMEI",
+      "publication_lag_days": 45
+    },
+    "AUDUSD": {
+      "name": "AUD/USD Daily Exchange Rate (Yahoo Finance AUDUSD=X, 0d)",
+      "source": "YAHOO",
+      "yahoo_ticker": "AUDUSD=X",
+      "publication_lag_days": 0
     }
   },
   "tilt_constraints": {

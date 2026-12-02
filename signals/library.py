@@ -89,6 +89,35 @@ def downside_semi_volatility(
     return math.sqrt(2.0 * (dn_sq / n) * 252.0)
 
 
+def rolling_downside_vol_p5(
+    series: Dict[str, float],
+    dates: List[str],
+    idx: int,
+    vol_lookback: int = 63,
+    window_days: int = 2520,
+    step: int = 63,
+) -> Optional[float]:
+    """Causal 10-year rolling 5th-percentile 63d downside semi-volatility floor (strictly <= idx).
+
+    Samples non-overlapping 63d windows backwards from `idx` across the trailing 10 years
+    (`window_days=2520`), falling back to expanding history for newer ETFs. Includes a tiny
+    `0.015` (1.5%) literal divide-by-zero guard for day-1 safety.
+    """
+    start_i = max(vol_lookback, idx - window_days)
+    samples: List[float] = []
+    j = idx
+    while j >= start_i:
+        v = downside_semi_volatility(series, dates, j, lookback=vol_lookback)
+        if v is not None:
+            samples.append(v)
+        j -= step
+    if not samples:
+        return None
+    samples.sort()
+    k = max(0, min(len(samples) - 1, int(round(0.05 * (len(samples) - 1)))))
+    return max(0.015, samples[k])
+
+
 def sector_pairwise_correlation_21d(
     prices: Dict[str, Dict[str, float]],
     sector_tickers: List[str],
@@ -423,6 +452,40 @@ def compute_all_signals_at_date(
     if er_63d is not None and spy_ret_63 is not None and spy_ret_63 > 0.0 and er_63d > 0.30 and layered_vol < 0.18:
         er_complacency_penalty = min(0.15, ((er_63d - 0.30) / 0.35) * 0.15)
 
+    # Country-specific Financial Conditions Indices (strictly causal, zero US macro leakage into CA/AU)
+    d_idx = dates[idx]
+    ewc_v21 = downside_semi_volatility(prices.get("EWC", {}), dates, idx, lookback=21) or 0.14
+    usdcad_63 = _safe_return(macro.get("USDCAD", {}), dates, idx, 63) or 0.0
+    b10_now = macro.get("BOC_10Y", {}).get(d_idx)
+    b10_63 = macro.get("BOC_10Y", {}).get(dates[idx - 63]) if idx >= 63 else None
+    b10_chg = (b10_now - b10_63) if (b10_now is not None and b10_63 is not None) else 0.0
+    ca_u_now = macro.get("STATCAN_UNRATE", {}).get(d_idx)
+    ca_u_126 = macro.get("STATCAN_UNRATE", {}).get(dates[idx - 126]) if idx >= 126 else None
+    ca_u_chg = (ca_u_now - ca_u_126) if (ca_u_now is not None and ca_u_126 is not None) else 0.0
+    ca_fci_stress = max(-1.5, min(2.0, (
+        0.40 * ((ewc_v21 - 0.12) / 0.10)
+        + 0.30 * ((usdcad_63 * 100.0) / 4.0)
+        + 0.15 * (max(0.0, b10_chg) / 0.50)
+        + 0.15 * (max(0.0, ca_u_chg) / 0.80)
+    )))
+
+    ewa_v21 = downside_semi_volatility(prices.get("EWA", {}), dates, idx, lookback=21) or 0.14
+    axvi_cur = macro.get("AXVI", {}).get(d_idx)
+    audusd_63 = _safe_return(macro.get("AUDUSD", {}), dates, idx, 63) or 0.0
+    r10_now = macro.get("RBA_10Y", {}).get(d_idx)
+    r10_126 = macro.get("RBA_10Y", {}).get(dates[idx - 126]) if idx >= 126 else None
+    r10_chg = (r10_now - r10_126) if (r10_now is not None and r10_126 is not None) else 0.0
+    au_u_now = macro.get("ABS_UNRATE", {}).get(d_idx)
+    au_u_126 = macro.get("ABS_UNRATE", {}).get(dates[idx - 126]) if idx >= 126 else None
+    au_u_chg = (au_u_now - au_u_126) if (au_u_now is not None and au_u_126 is not None) else 0.0
+    au_vol_c = ((axvi_cur - 14.5) / 8.0) if axvi_cur is not None else ((ewa_v21 - 0.12) / 0.08)
+    au_fci_stress = max(-1.5, min(2.0, (
+        0.45 * au_vol_c
+        + 0.25 * ((-audusd_63 * 100.0) / 5.0)
+        + 0.15 * (max(0.0, r10_chg) / 0.60)
+        + 0.15 * (max(0.0, au_u_chg) / 0.70)
+    )))
+
     # Read-only diagnostic context signals (0% weight; skipped during fast historical backtests)
     upside_stretch_vol: Optional[float] = None
     upside_stretch_status = "NORMAL"
@@ -485,7 +548,7 @@ def compute_all_signals_at_date(
         else:
             rollover_status = "MIXED / WATCH DIP"
 
-        sec_list = list(cfg["sleeves"].get("sectors", {}).keys())
+        sec_list = list((cfg.get("sector_groups") or {}).get("us") or cfg["sleeves"].get("sectors", {}).keys())
         sec_corr_21 = sector_pairwise_correlation_21d(prices, sec_list, dates, idx, lookback=21)
         capitulation_status = (
             "CAPITULATION (CORR-TO-1)" if (sec_corr_21 is not None and sec_corr_21 >= 0.75)
@@ -509,6 +572,17 @@ def compute_all_signals_at_date(
             p_now = ser.get(dates[idx])
             v63 = downside_semi_volatility(ser, dates, idx, lookback=63)
             v21 = downside_semi_volatility(ser, dates, idx, lookback=21)
+            rv21 = realized_volatility(ser, dates, idx, lookback=21)
+            vrp_pts = None
+            matched_iv_tickers = {"SPY", "EWC", "EWA", "GLD", "DBC"}
+            vrp_status = "Yield-Vol Index" if iv_key == "MOVE" else ("No Matched IV" if ticker not in matched_iv_tickers else "N/A")
+            if iv_val is not None and rv21 is not None and ticker in matched_iv_tickers:
+                vrp_pts = round((iv_val ** 2) - ((rv21 * 100.0) ** 2), 1)
+                vrp_status = (
+                    "RICH FEAR PREMIUM" if vrp_pts >= 150.0
+                    else "POSITIVE PREMIUM" if vrp_pts >= 0.0
+                    else "INVERTED (STRESS)"
+                )
             ma200 = None
             pct_vs_ma200 = None
             stretch_v = None
@@ -565,6 +639,9 @@ def compute_all_signals_at_date(
                 "dd_63d_pct": round(-dd63 * 100.0, 1),
                 "dn_vol_63d_pct": round(v63 * 100.0, 1) if v63 is not None else None,
                 "dn_vol_21d_pct": round(v21 * 100.0, 1) if v21 is not None else None,
+                "rv_21d_pct": round(rv21 * 100.0, 1) if rv21 is not None else None,
+                "vrp_pts": vrp_pts,
+                "vrp_status": vrp_status,
                 "dip_intensity": round(d_int, 2),
                 "dip_quality_score": round(dq, 2),
                 "status": d_stat,
@@ -582,20 +659,70 @@ def compute_all_signals_at_date(
         gvz_now = macro.get("GVZCLS", {}).get(dates[idx])
         ovx_now = macro.get("OVXCLS", {}).get(dates[idx])
         move_now = macro.get("MOVE", {}).get(dates[idx])
+        vixi_now = macro.get("VIXI", {}).get(dates[idx])
+        axvi_now = macro.get("AXVI", {}).get(dates[idx])
         dfii10_chg = diag_map.get("DFII10_63D_CHG") or 0.0
         usd_63d = diag_map.get("USD_63D_PCT") or 0.0
         hyg_ief_pct_d = diag_map.get("HYG_IEF_63D_PCT")
         cred_h = max(-1.0, min(1.0, (hyg_ief_pct_d / 4.0))) if hyg_ief_pct_d is not None else 0.0
 
-        # 1. Equities (SPY) — exact validated formula
+        # 1. US Equities (SPY) — exact validated formula
         eq_parts = [
             max(-1.0, min(1.0, -hf_fci_stress)),
             max(-1.0, min(1.0, -0.5 * (inflation_pressure + rate_shock_score))),
             cred_h,
         ]
         asset_class_diagnostics.append(_asset_diag(
-            "equities", "Equities", "SPY", eq_parts, "VIX", "^VIX (30d)", vix_now,
+            "equities", "US Equities", "SPY", eq_parts, "VIX", "^VIX (30d)", vix_now,
             "HF-FCI + Credit (HYG/IEF) + Rate Shock",
+        ))
+
+        # 1B. Canada Equities (EWC / TSX) — Pure Canadian Macro (BoC + StatCan + USD/CAD + VIXI)
+        d_cur = dates[idx]
+        boc10 = macro.get("BOC_10Y", {}).get(d_cur)
+        boc10_63 = macro.get("BOC_10Y", {}).get(dates[idx - 63]) if idx >= 63 else None
+        ca_rate_chg = (boc10 - boc10_63) if (boc10 is not None and boc10_63 is not None) else 0.0
+        ca_cpi_trim = macro.get("BOC_CPI_TRIM", {}).get(d_cur)
+        ca_cpi_h = max(-1.0, min(1.0, -(ca_cpi_trim - 2.0) / 1.5)) if ca_cpi_trim is not None else 0.0
+        ca_parts = [
+            max(-1.0, min(1.0, -ca_fci_stress)),
+            max(-1.0, min(1.0, -ca_rate_chg / 0.50)),
+            ca_cpi_h,
+        ]
+        asset_class_diagnostics.append(_asset_diag(
+            "canada", "Canada (TSX)", "EWC", ca_parts, "VIXI", "VIXI (TSX 60 VIX)", vixi_now,
+            "Pure CA-FCI + BoC GoC 10Y + StatCan CPI-Trim + VIXI",
+        ))
+
+        # 1C. Australia Equities (EWA / ASX) — Pure Australian Macro (RBA + ABS + AUD/USD + ^AXVI)
+        abs_cpi_now = macro.get("ABS_CPI", {}).get(d_cur)
+        abs_cpi_252 = macro.get("ABS_CPI", {}).get(dates[idx - 252]) if idx >= 252 else None
+        au_cpi_yoy = (((abs_cpi_now / abs_cpi_252) - 1.0) * 100.0) if (abs_cpi_now and abs_cpi_252 and abs_cpi_252 > 0) else None
+        au_cpi_h = max(-1.0, min(1.0, -(au_cpi_yoy - 2.5) / 2.0)) if au_cpi_yoy is not None else 0.0
+        axvi_h = max(-1.0, min(1.0, -(axvi_now - 14.5) / 10.0)) if axvi_now is not None else 0.0
+        au_parts = [
+            max(-1.0, min(1.0, -au_fci_stress)),
+            au_cpi_h,
+            axvi_h,
+        ]
+        asset_class_diagnostics.append(_asset_diag(
+            "australia", "Australia (ASX)", "EWA", au_parts, "AXVI", "^AXVI (ASX 200 VIX)", axvi_now,
+            "Pure AU-FCI + RBA 10Y + ABS CPI/Unrate + ^AXVI",
+        ))
+
+        # 1D. Developed ex-US (EFA) & Emerging Markets (EEM)
+        intl_parts = [
+            max(-1.0, min(1.0, -hf_fci_stress)),
+            max(-1.0, min(1.0, -usd_63d / 5.0)),
+            cred_h,
+        ]
+        asset_class_diagnostics.append(_asset_diag(
+            "efa", "Developed ex-US", "EFA", intl_parts, "VIX", "^VIX (Global)", vix_now,
+            "Global HF-FCI + USD 63d + Credit",
+        ))
+        asset_class_diagnostics.append(_asset_diag(
+            "eem", "Emerging Markets", "EEM", intl_parts, "VIX", "^VIX (Global)", vix_now,
+            "Global HF-FCI + USD 63d + Credit",
         ))
 
         # 2. Gold (GLD) — Real Yields + USD + Gold VIX (^GVZ)
@@ -622,7 +749,7 @@ def compute_all_signals_at_date(
             "USD 63d + HF-FCI Demand + Inflation + ^OVX",
         ))
 
-        # 4. Sovereign Bonds (TLT) — Rate Shock + Inflation + MOVE Index
+        # 4. Sovereign Bonds (IEF 7-10Y & TLT 20Y+) — Rate Shock + Inflation + MOVE Index
         move_health = max(-1.0, min(1.0, -(move_now - 90.0) / 38.0)) if move_now is not None else 0.0
         bond_parts = [
             max(-1.0, min(1.0, -rate_shock_score)),
@@ -630,27 +757,66 @@ def compute_all_signals_at_date(
             move_health,
         ]
         asset_class_diagnostics.append(_asset_diag(
-            "bonds", "Sovereign Bonds", "TLT", bond_parts, "MOVE", "^MOVE (Bond VIX)", move_now,
+            "ief", "Int. Treasuries (7-10Y)", "IEF", bond_parts, "MOVE", "^MOVE (Bond VIX)", move_now,
+            "Rate Shock + 4-Ch Inflation + ^MOVE",
+        ))
+        asset_class_diagnostics.append(_asset_diag(
+            "bonds", "Long Treasuries (20Y+)", "TLT", bond_parts, "MOVE", "^MOVE (Bond VIX)", move_now,
             "Rate Shock + 4-Ch Inflation + ^MOVE",
         ))
 
-        # 5. Corporate Credit (HYG) — HF-FCI + HYG/IEF Spread + 0.5x Rate Shock
+        # 5. Corporate Credit (LQD IG & HYG HY) — HF-FCI + HYG/IEF Spread + 0.5x Rate Shock
         credit_parts = [
             max(-1.0, min(1.0, -hf_fci_stress)),
             cred_h,
             max(-1.0, min(1.0, -0.5 * rate_shock_score)),
         ]
         asset_class_diagnostics.append(_asset_diag(
-            "credit", "Corporate Credit", "HYG", credit_parts, "VIX", "^VIX (Equity/Credit)", vix_now,
-            "HF-FCI + HYG/IEF 63d Spread + 0.5×Rate Shock",
+            "lqd", "IG Corp Credit", "LQD", credit_parts, "VIX", "^VIX (Equity/Credit)", vix_now,
+            "HF-FCI + HYG/IEF Spread + 0.5×Rate Shock",
         ))
+        asset_class_diagnostics.append(_asset_diag(
+            "credit", "HY Corp Credit", "HYG", credit_parts, "VIX", "^VIX (Equity/Credit)", vix_now,
+            "HF-FCI + HYG/IEF Spread + 0.5×Rate Shock",
+        ))
+        for _r in asset_class_diagnostics:
+            _r["group"] = "core"
+
+        # 6. Per-Region Styles & Sectors (each paired with its own region's macro parts & implied vol)
+        reg_macro_cfg = {
+            "us":   (eq_parts,   "VIX",  "^VIX (US 30d)",         vix_now,  "US Financial Conditions + Credit + Rate Shock"),
+            "ca":   (ca_parts,   "VIXI", "VIXI (TSX 60 VIX)",     vixi_now, "Canada Financial Conditions + BoC 10Y + CPI-Trim"),
+            "au":   (au_parts,   "AXVI", "^AXVI (ASX 200 VIX)",   axvi_now, "Australia Financial Conditions + RBA 10Y + ^AXVI"),
+            "intl": (intl_parts, "VIX",  "^VIX (Global)",         vix_now,  "Global Financial Conditions + US Dollar + Credit"),
+        }
+        style_names = cfg["sleeves"].get("equity_factors", {})
+        for reg_k, t_list in (cfg.get("style_groups") or {}).items():
+            m_parts, iv_k, iv_lbl, iv_v, d_note = reg_macro_cfg.get(reg_k, reg_macro_cfg["us"])
+            for tk in t_list:
+                if tk in prices:
+                    row = _asset_diag(
+                        f"style_{reg_k}_{tk}", style_names.get(tk, tk), tk, m_parts, iv_k, iv_lbl, iv_v, d_note
+                    )
+                    row["group"] = f"style_{reg_k}"
+                    asset_class_diagnostics.append(row)
+
+        sector_names = cfg["sleeves"].get("sectors", {})
+        for reg_k, t_list in (cfg.get("sector_groups") or {}).items():
+            m_parts, iv_k, iv_lbl, iv_v, d_note = reg_macro_cfg.get(reg_k, reg_macro_cfg["us"])
+            for tk in t_list:
+                if tk in prices:
+                    row = _asset_diag(
+                        f"sector_{reg_k}_{tk}", sector_names.get(tk, tk), tk, m_parts, iv_k, iv_lbl, iv_v, d_note
+                    )
+                    row["group"] = f"sector_{reg_k}"
+                    asset_class_diagnostics.append(row)
 
     target_spy_vol = 0.15
     # Pure long-only (0% to 100%) vol scaling with zero artificial floor
     raw_vol_scalar = min(1.0, max(0.0, target_spy_vol / max(0.01, layered_vol)))
     # Daily unrevised High-Frequency Credit/Liquidity + Rate-Shock + ER_63d Complacency penalty
     hf_fci_penalty = max(0.0, hf_fci_stress) * 0.35
-    rate_penalty = max(0.0, rate_shock_score - 0.50) * 0.25
+    rate_penalty = max(0.0, rate_shock_score - 0.35) * 0.45
     vol_regime_label = (
         "High-Vol / Tight Conditions" if (vol_ratio > 1.35 or layered_vol > 0.24 or hf_fci_stress > 0.35 or rate_shock_score >= 0.70)
         else "Stretched / Complacent Melt-Up" if (er_complacency_penalty >= 0.05)
@@ -675,6 +841,8 @@ def compute_all_signals_at_date(
         "capitulation_status": capitulation_status,
         "asset_class_diagnostics": asset_class_diagnostics,
         "hf_fci_stress": round(hf_fci_stress, 3),
+        "ca_fci_stress": round(ca_fci_stress, 3),
+        "au_fci_stress": round(au_fci_stress, 3),
         "rate_shock_score": round(rate_shock_score, 3),
         "risk_budget_scalar": round(max(0.0, raw_vol_scalar - hf_fci_penalty - rate_penalty - er_complacency_penalty), 3),
     }
@@ -687,6 +855,7 @@ def compute_all_signals_at_date(
 
     trend_scores: Dict[str, float] = {}
     vols: Dict[str, float] = {}
+    vol_floors: Dict[str, float] = {}
     cash_hurdle: Dict[str, float] = {}
     shy_series = prices.get("SHY", {})
 
@@ -700,6 +869,9 @@ def compute_all_signals_at_date(
             trend_scores[t] = s
         if v is not None:
             vols[t] = v
+            vf = rolling_downside_vol_p5(prices[t], dates, idx, vol_lookback=63, window_days=2520, step=63)
+            if vf is not None:
+                vol_floors[t] = vf
         if ex is not None:
             cash_hurdle[t] = ex
 
@@ -707,6 +879,52 @@ def compute_all_signals_at_date(
     est = empirical_estimator or build_empirical_estimator(dates[: idx + 1], prices, macro)
     current_macro_vec = (growth_score, risk_score, inflation_pressure, rate_shock_score)
     emp_stats = est.estimate_at_index(idx, current_macro_vec, [t for t in all_tickers if t in trend_scores])
+
+    # Attach individual, unblended lenses (Trend/Cash-Hurdle & 4D Empirical Macro Kernel) to EVERY Context row
+    # AND replace Style/Sector Dip Quality with Option C: 100% Own Excess 4D Macro Kernel (0% parent macro, 0 hardcoded weights)
+    if include_diagnostics and asset_class_diagnostics:
+        sub_tks = sorted({str(r["ticker"]) for r in asset_class_diagnostics if str(r.get("group") or "core") != "core"})
+        k_hist_map: Dict[str, List[float]] = {tk: [] for tk in sub_tks}
+        if sub_tks and getattr(est, "samples", None):
+            for end_i, m_vec_s, _, _ in est.samples:
+                if end_i > idx:
+                    break
+                st_hist = est.estimate_at_index(end_i, m_vec_s, sub_tks)
+                for tk in sub_tks:
+                    if st_hist.get(tk, {}).get("eff_samples", 0.0) > 1.0:
+                        k_hist_map[tk].append(float(st_hist[tk]["score"]))
+
+        for row in asset_class_diagnostics:
+            tk = str(row["ticker"])
+            st_emp = emp_stats.get(tk, {})
+            emp_s = max(-1.0, min(1.0, float(st_emp.get("score", 0.0))))
+            ch_ex = cash_hurdle.get(tk)
+            tr_s = trend_scores.get(tk)
+            row["cash_hurdle_pct"] = round(ch_ex * 100.0, 1) if ch_ex is not None else None
+            row["cash_hurdle_pass"] = (ch_ex > 0.0) if ch_ex is not None else None
+            row["trend_score"] = round(tr_s, 2) if tr_s is not None else None
+            row["kernel_score"] = round(emp_s, 2)
+            row["kernel_exp_ann_pct"] = st_emp.get("exp_excess_ann_pct")
+            row["kernel_neff"] = st_emp.get("eff_samples")
+
+            if str(row.get("group") or "core") != "core":
+                hist_vals = k_hist_map.get(tk, [])
+                if len(hist_vals) >= 10:
+                    k_mean = sum(hist_vals) / len(hist_vals)
+                    k_sd = math.sqrt(sum((x - k_mean) ** 2 for x in hist_vals) / max(1, len(hist_vals) - 1))
+                    k_excess = max(-1.0, min(1.0, (emp_s - k_mean) / max(0.15, 2.0 * k_sd)))
+                else:
+                    k_mean = 0.0
+                    k_excess = emp_s
+                d_int = float(row.get("dip_intensity") or 0.0)
+                row["dip_quality_score"] = round(k_excess, 2)
+                row["status"] = (
+                    "NO ACTIVE DIP" if d_int < 0.15
+                    else "BUYABLE BULL DIP" if k_excess >= 0.20
+                    else "BREAKDOWN RISK" if k_excess <= -0.20
+                    else "MIXED / WATCH DIP"
+                )
+                row["driver_note"] = f"Own Excess 4D Kernel ({emp_s:+.2f} vs {k_mean:+.2f} hist mean)"
 
     # Blend 55% live volatility-adjusted trend + 45% empirical macro-conditional forward Sortino score
     # ZERO hardcoded business-cycle asset/sector/style assumptions!
@@ -727,11 +945,25 @@ def compute_all_signals_at_date(
         emp_s = emp_stats.get(t, {}).get("score", 0.0)
         style_scores[t] = max(-1.0, min(1.0, 0.55 * trend_scores[t] + 0.45 * emp_s))
 
-    style_relative = cross_sectional_zscores(style_scores)
-    style_eligible = [
-        t for t, _ in sorted(style_relative.items(), key=lambda kv: -kv[1])
-        if style_relative[t] > 0.10 and cash_hurdle.get(t, -1.0) > 0.0
-    ]
+    # Rank each region's Style group INDEPENDENTLY (never cross-ranked across regions)
+    style_groups = cfg.get("style_groups") or {"us": style_tickers}
+    style_relative: Dict[str, float] = {}
+    style_by_region: Dict[str, dict] = {}
+    style_eligible: List[str] = []
+    for reg_key, grp_tickers in style_groups.items():
+        grp_scores = {t: style_scores[t] for t in grp_tickers if t in style_scores}
+        grp_rel = cross_sectional_zscores(grp_scores)
+        grp_picks = [
+            t for t, _ in sorted(grp_rel.items(), key=lambda kv: -kv[1])
+            if grp_rel[t] > 0.10 and cash_hurdle.get(t, -1.0) > 0.0
+        ]
+        style_relative.update(grp_rel)
+        style_eligible.extend(grp_picks)
+        style_by_region[reg_key] = {
+            "scores": {k: round(v, 4) for k, v in grp_scores.items()},
+            "relative": {k: round(v, 4) for k, v in grp_rel.items()},
+            "top_picks": grp_picks,
+        }
 
     sector_scores: Dict[str, float] = {}
     for t in sector_tickers:
@@ -740,11 +972,25 @@ def compute_all_signals_at_date(
         emp_s = emp_stats.get(t, {}).get("score", 0.0)
         sector_scores[t] = max(-1.0, min(1.0, 0.55 * trend_scores[t] + 0.45 * emp_s))
 
-    sector_relative = cross_sectional_zscores(sector_scores)
-    sector_eligible = [
-        t for t, _ in sorted(sector_relative.items(), key=lambda kv: -kv[1])
-        if sector_relative[t] > 0.10 and cash_hurdle.get(t, -1.0) > 0.0
-    ]
+    # Rank each region's Sector group INDEPENDENTLY (US, Canada TSX, Australia ASX)
+    sector_groups = cfg.get("sector_groups") or {"us": sector_tickers}
+    sector_relative: Dict[str, float] = {}
+    sector_by_region: Dict[str, dict] = {}
+    sector_eligible: List[str] = []
+    for reg_key, grp_tickers in sector_groups.items():
+        grp_scores = {t: sector_scores[t] for t in grp_tickers if t in sector_scores}
+        grp_rel = cross_sectional_zscores(grp_scores)
+        grp_picks = [
+            t for t, _ in sorted(grp_rel.items(), key=lambda kv: -kv[1])
+            if grp_rel[t] > 0.10 and cash_hurdle.get(t, -1.0) > 0.0
+        ]
+        sector_relative.update(grp_rel)
+        sector_eligible.extend(grp_picks)
+        sector_by_region[reg_key] = {
+            "scores": {k: round(v, 4) for k, v in grp_scores.items()},
+            "relative": {k: round(v, 4) for k, v in grp_rel.items()},
+            "top_picks": grp_picks,
+        }
 
     composite_scores = {}
     composite_scores.update(macro_scores)
@@ -765,6 +1011,7 @@ def compute_all_signals_at_date(
         "sector_tilts": {k: round(v, 4) for k, v in sector_relative.items()},
         "regional_tilts": {k: round(v, 4) for k, v in region_relative.items()},
         "realized_vol_63d": {k: round(v, 4) for k, v in vols.items()},
+        "vol_floor_p5_10y": {k: round(v, 4) for k, v in vol_floors.items()},
         "filters": {
             "macro": {
                 "scores": {k: round(v, 4) for k, v in macro_scores.items()},
@@ -774,11 +1021,13 @@ def compute_all_signals_at_date(
                 "scores": {k: round(v, 4) for k, v in style_scores.items()},
                 "relative": {k: round(v, 4) for k, v in style_relative.items()},
                 "top_picks": style_eligible,
+                "by_region": style_by_region,
             },
             "sector": {
                 "scores": {k: round(v, 4) for k, v in sector_scores.items()},
                 "relative": {k: round(v, 4) for k, v in sector_relative.items()},
                 "top_picks": sector_eligible,
+                "by_region": sector_by_region,
             },
             "vol_corr": vol_corr_state,
         },

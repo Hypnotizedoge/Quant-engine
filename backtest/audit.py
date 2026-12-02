@@ -150,7 +150,7 @@ def run_data_integrity_audit(cfg: dict, dates: List[str]) -> Dict[str, object]:
             continue
         rows = list(csv.DictReader(path.open("r", encoding="utf-8")))
         lag = int(meta.get("publication_lag_days", 0))
-        if m_id in ("CPIAUCSL", "CPILFESL", "AHETPI", "PPIACO", "CUSR0000SAH1") and lag < 35:
+        if m_id in ("CPIAUCSL", "CPILFESL", "AHETPI", "PPIACO", "CUSR0000SAH1", "BOC_CPI_TRIM", "STATCAN_UNRATE", "RBA_10Y", "RBA_3M", "ABS_UNRATE", "ABS_CPI") and lag < 35:
             issues.append(f"Monthly macro series {m_id} has unsafe publication_lag_days={lag} (<35d)")
         if len(rows) < 50:
             issues.append(f"Macro series {m_id} has too few observations ({len(rows)})")
