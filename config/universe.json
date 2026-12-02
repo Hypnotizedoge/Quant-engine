@@ -1,0 +1,129 @@
+{
+  "benchmark": {
+    "name": "Global 60/40 Strategic Baseline",
+    "weights": {
+      "SPY": 0.36,
+      "EFA": 0.16,
+      "EEM": 0.08,
+      "IEF": 0.25,
+      "TLT": 0.10,
+      "GLD": 0.05
+    }
+  },
+  "sleeves": {
+    "broad_multi_asset": {
+      "SPY": "US Large Cap Equities",
+      "IEF": "US Intermediate Treasuries (7-10Y)",
+      "TLT": "US Long Treasuries (20Y+)",
+      "SHY": "US Short Treasuries / Cash Proxy (1-3Y)",
+      "HYG": "US High Yield Corporate Credit",
+      "LQD": "US Investment Grade Corporate Credit",
+      "GLD": "Gold",
+      "DBC": "Broad Commodities"
+    },
+    "equity_factors": {
+      "VLUE": "US Value Style",
+      "MTUM": "US Momentum Style",
+      "QUAL": "US Quality Style",
+      "USMV": "US Minimum Volatility Style",
+      "QQQ": "US Large Cap Growth / Tech Style",
+      "IWM": "US Small Cap Style"
+    },
+    "sectors": {
+      "XLK": "Technology Sector",
+      "XLF": "Financials Sector",
+      "XLV": "Health Care Sector",
+      "XLE": "Energy Sector",
+      "XLI": "Industrials Sector",
+      "XLY": "Consumer Discretionary Sector",
+      "XLP": "Consumer Staples Sector",
+      "XLU": "Utilities Sector",
+      "XLB": "Materials Sector",
+      "XLRE": "Real Estate Sector",
+      "XLC": "Communication Services Sector"
+    },
+    "regional_tilts": {
+      "SPY": "United States",
+      "EFA": "Developed International (ex-US)",
+      "EEM": "Emerging Markets"
+    }
+  },
+  "macro_series": {
+    "VIXCLS": {
+      "name": "CBOE Volatility Index (Yahoo Finance ^VIX, 0d market close)",
+      "source": "YAHOO",
+      "yahoo_ticker": "^VIX",
+      "publication_lag_days": 0
+    },
+    "GVZCLS": {
+      "name": "CBOE Gold ETF Volatility Index (Yahoo Finance ^GVZ, 0d market close, diagnostic context)",
+      "source": "YAHOO",
+      "yahoo_ticker": "^GVZ",
+      "publication_lag_days": 0
+    },
+    "OVXCLS": {
+      "name": "CBOE Crude Oil ETF Volatility Index (Yahoo Finance ^OVX, 0d market close, diagnostic context)",
+      "source": "YAHOO",
+      "yahoo_ticker": "^OVX",
+      "publication_lag_days": 0
+    },
+    "MOVE": {
+      "name": "ICE BofA Treasury Implied Volatility Index (Yahoo Finance ^MOVE, 0d market close, diagnostic context)",
+      "source": "YAHOO",
+      "yahoo_ticker": "^MOVE",
+      "publication_lag_days": 0
+    },
+    "DTWEXBGS": {
+      "name": "Nominal Broad US Dollar Index",
+      "source": "FRED",
+      "publication_lag_days": 2
+    },
+    "DFII10": {
+      "name": "10-Year TIPS Real Yield (Daily)",
+      "source": "FRED",
+      "publication_lag_days": 1
+    },
+    "T10YIE": {
+      "name": "10-Year Breakeven Inflation Rate (Daily)",
+      "source": "FRED",
+      "publication_lag_days": 1
+    },
+    "CPIAUCSL": {
+      "name": "US CPI All Urban Consumers (Monthly, dated 1st of month)",
+      "source": "FRED",
+      "publication_lag_days": 45
+    },
+    "CPILFESL": {
+      "name": "US Core CPI ex Food & Energy (Monthly, dated 1st of month)",
+      "source": "FRED",
+      "publication_lag_days": 45
+    },
+    "AHETPI": {
+      "name": "US Employee Wages — Avg Hourly Earnings Production & Nonsupervisory (Monthly)",
+      "source": "FRED",
+      "publication_lag_days": 38
+    },
+    "PPIACO": {
+      "name": "US Producer Price Index — All Commodities Cost-Push (Monthly)",
+      "source": "FRED",
+      "publication_lag_days": 45
+    },
+    "CUSR0000SAH1": {
+      "name": "US Shelter CPI — Sticky Housing Component for Supercore Ex-Shelter (Monthly)",
+      "source": "FRED",
+      "publication_lag_days": 45
+    }
+  },
+  "tilt_constraints": {
+    "max_tilt_per_asset": 0.12,
+    "no_trade_band": 0.03,
+    "regime_cooldown_days": 20,
+    "weight_smoothing_alpha": 0.65,
+    "tipp_drawdown_floor": 0.12,
+    "tipp_multiplier": 1.5,
+    "tipp_min_risky": 0.0,
+    "empirical_horizon_days": 63,
+    "transaction_cost_bps": 10.0,
+    "rebalance_frequency": "monthly"
+  }
+}

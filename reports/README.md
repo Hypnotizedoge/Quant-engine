@@ -1,0 +1,16 @@
+# Model Substudy Research Reports (`quant-tilt-agent`)
+
+Each report below documents **one active component used in the production model**, covering its **economic rationale**, **25-year empirical evidence (`2001–2026`, Newey–West HAC + BH-FDR + 3-decade stability)**, and **prior academic & institutional implementations**.
+
+| # | Substudy Report | Production Role | Key Empirical Proof (`2001–2026`) |
+| :-: | :--- | :--- | :--- |
+| **00** | [00_per_asset_class_econometric_study.md](00_per_asset_class_econometric_study.md) | **Per-Asset-Class Matrix & Benchmark-Free Allocator (Zero 60/40 Anchor)** | Own `DnVol 63d` `t = +5.5` to `+12.0` (`23–30% R²`); **Sharpe `0.941`, OOS DD `-6.97%`, DSR `99.9%`** |
+| **01** | [01_daily_hf_fci_credit_liquidity.md](01_daily_hf_fci_credit_liquidity.md) | Stage 1 Axis 1: `Daily HF-FCI` (`VIX`, `HYG/IEF`, `USD`, `DnVol 21/126`) | `SPY t = +6.52 (21.5% R²)`, `HYG t = +4.38 (17.2% R²)`; **6× stronger** than `NFCI` in `2020–26` |
+| **02** | [02_rate_volatility_real_rate_shock.md](02_rate_volatility_real_rate_shock.md) | Stage 1 Axis 2: `Rate Shock` (`TLT DnVol 21d` + `ΔDFII10 63d`) | `t = +4.24, q = 0.00003, R² = 9.8%` (**490×** stronger than `SPY–TLT Corr`) |
+| **03** | [03_four_channel_granular_inflation.md](03_four_channel_granular_inflation.md) | Stage 1 Axis 3: 4-Channel Inflation (`Wages`, `PPI Squeeze`, `Supercore`, `Energy`) | `Wage t = +5.75 (q<1e-5)`, `PPI +9.35% ΔR²`, `Supercore t = -4.62`, `Energy +10.5% ΔR²` |
+| **04** | [04_pure_downside_semivol_and_er63d.md](04_pure_downside_semivol_and_er63d.md) | Risk Overlay: `DnVol 63d` Anchor + `ER_63d` Complacency Cap (+ Diagnostics) | `DnVol_63d` beats `TotVol_63d` (`0.66` vs `0.57` Sh); `ER_63d t = +4.25, q = 0.0005` all 3 eras |
+| **05** | [05_empirical_nadaraya_watson_kernel_and_cash_hurdle.md](05_empirical_nadaraya_watson_kernel_and_cash_hurdle.md) | Stage 1 Engine: Causal NW Macro Kernel + Cash-Hurdle Dual Momentum (`vs. SHY`) | `CAGR 5.71% · Sharpe 0.900 · MaxDD -11.15%` (vs 60/40 `-38.22%`); `Lookahead PASS (0.0)` |
+| **06** | [06_stage2_equity_sleeves_and_tipp_execution.md](06_stage2_equity_sleeves_and_tipp_execution.md) | Stage 2 Mutually Exclusive Sleeves + `65/35` Smoothing, `20d` Cooldown, `TIPP` | `Sector Sh 0.905 / DD -10.40%`; `Style Sh 0.901 / OOS 0.753`; `DSR 99.8%–99.9%` |
+| **07** | [07_bull_stretch_and_buyable_dip_study.md](07_bull_stretch_and_buyable_dip_study.md) | **Bull-Market Stretch (`ER_63d`) & Macro/Vol-Gated Buyable Dip vs. Breakdown** | `ER_63d` only stretch surviving FDR (`q=0.011`); `Dip × Healthy Macro` **`+6.82%` 63d (`85.9%` WR, `q=0.041`)** vs `25%` crash in Stressed Macro |
+| **08** | [08_vbottom_signals_red_team_study.md](08_vbottom_signals_red_team_study.md) | **3-Agent Red-Team Audit of V-Bottom Signals (`2001–2026`)** | **REJECTED for sizing** (`p=0.454`, 30 bear-market traps); continuous `V_Smooth_Raw4` halves 5d crash risk (`34% → 16.4%`, `q=0.0074`) |
+| **09** | [09_selling_exhaustion_and_stopout_study.md](09_selling_exhaustion_and_stopout_study.md) | **Structural Selling Exhaustion & Stop-Out Re-Exit (`2001–2026`)** | Stop-outs hurt dip-buying (*Kaminski–Lo 2014*, 50–85% stop rate); **`Sector_Corr21 ≥ 0.75`** only signal passing FDR (`q=0.0389`, `+8.75%` 126d, 80% WR) |
